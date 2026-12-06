@@ -155,3 +155,16 @@ Configured profiles in `eas.json`:
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
+## 📱 UI & Snapshots
+
+<p align="center">
+  <img src="docs/snapshots/ereader-hero-showcase.jpg" alt="eReader Hero Showcase" width="100%" />
+</p>
+
+| Reader & In-Book Search | Library & Highlights Notebook |
+| :---: | :---: |
+| ![Reader & Search](docs/snapshots/ereader-reader-search.jpg) | ![Library & Highlights Notebook](docs/snapshots/ereader-library-notebook.jpg) |
+
+| Reading Insights & 5 App Themes |
+| :---: |
+| ![Reading Insights & Themes](docs/snapshots/ereader-insights-themes.jpg) |
