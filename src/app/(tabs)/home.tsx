@@ -12,10 +12,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
-import { ReadOraLogo } from '@/components/common/ReadOraLogo';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { EReaderLogo } from '@/components/common/EReaderLogo';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Card } from '@/components/common/Card';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -23,14 +22,23 @@ import { Button } from '@/components/common/Button';
 import { GreetingCard } from '@/components/home/GreetingCard';
 import { QuickStatsCard } from '@/components/home/QuickStatsCard';
 import { ActionShortcuts } from '@/components/home/ActionShortcuts';
+import { ReadingStoryModal } from '@/components/story/ReadingStoryModal';
+import { HighlightsNotebookModal } from '@/components/story/HighlightsNotebookModal';
 import { useLibrary } from '@/hooks/useLibrary';
+import { useAppTheme } from '@/context/ThemeContext';
 import { formatFileSize, formatDate } from '@/utils/fileUtils';
+import { Book } from '@/types';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { theme } = useAppTheme();
   const { books, refresh, importBook } = useLibrary();
   const [searchQuery, setSearchQuery] = useState('');
   const [isImporting, setIsImporting] = useState(false);
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
+  const [storyTargetBook, setStoryTargetBook] = useState<Book | null>(null);
+  const [storyQuote, setStoryQuote] = useState<string | null>(null);
+  const [isNotebookOpen, setIsNotebookOpen] = useState(false);
 
   // Refresh library data whenever Home tab comes into focus
   useFocusEffect(
@@ -115,34 +123,55 @@ export default function HomeScreen() {
     });
   };
 
+  const handleOpenStoryStudio = (targetBook: Book | null = null, quote: string | null = null) => {
+    setStoryTargetBook(targetBook);
+    setStoryQuote(quote);
+    setIsStoryModalOpen(true);
+  };
+
   const handleNotificationPress = () => {
     Alert.alert(
       'Reading Reminders',
-      'Daily reading habit notifications and reminders will be configurable in your reading preferences.',
+      'Your local reading sessions, streaks, and theme preferences work 100% offline on this device.',
       [{ text: 'Close' }]
     );
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.bg.background }]}
+      edges={['top', 'left', 'right']}
+    >
       {/* Sticky Top Bar & Search Bar */}
-      <View style={styles.stickyHeaderContainer}>
+      <View
+        style={[
+          styles.stickyHeaderContainer,
+          {
+            backgroundColor: theme.bg.background,
+            borderBottomColor: theme.bg.borderSubtle,
+          },
+        ]}
+      >
         <View style={styles.stickyHeaderContent}>
           <View style={styles.topBar}>
-            <ReadOraLogo variant="transparent" width={210} style={styles.logo} />
+            <EReaderLogo variant="transparent" width={210} style={styles.logo} />
             <Pressable
               onPress={handleNotificationPress}
               accessibilityRole="button"
-              accessibilityLabel="Notifications"
+              accessibilityLabel="Offline Status & Reminders"
               style={({ pressed }) => [
                 styles.iconButton,
+                {
+                  backgroundColor: theme.bg.surface,
+                  borderColor: theme.bg.border,
+                },
                 pressed && styles.iconButtonPressed,
               ]}
             >
               <Ionicons
                 name="notifications-outline"
                 size={20}
-                color={Colors.text.primary}
+                color={theme.text.primary}
               />
             </Pressable>
           </View>
@@ -153,7 +182,7 @@ export default function HomeScreen() {
           <SearchInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search books, authors..."
+            placeholder="Search your offline library..."
             style={styles.searchBar}
           />
         </View>
@@ -163,22 +192,25 @@ export default function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Search Results if user searched from Home */}
+        {/* Local Search Results */}
         {searchQuery.trim().length > 0 && (
-          <View style={styles.searchResultsContainer}>
+          <View
+            style={[
+              styles.searchResultsContainer,
+              {
+                backgroundColor: theme.bg.surface,
+                borderColor: theme.bg.border,
+              },
+            ]}
+          >
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
+              <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>
                 Library Matches ({searchResults.length})
               </Text>
-              <Pressable
-                onPress={() =>
-                  router.push({
-                    pathname: '/(tabs)/discover',
-                    params: { q: searchQuery },
-                  })
-                }
-              >
-                <Text style={styles.sectionAction}>Search Worldwide →</Text>
+              <Pressable onPress={() => router.push('/(tabs)/library')}>
+                <Text style={[styles.sectionAction, { color: theme.accent.primary }]}>
+                  Open Library
+                </Text>
               </Pressable>
             </View>
 
@@ -194,42 +226,56 @@ export default function HomeScreen() {
                   }
                   style={({ pressed }) => [
                     styles.searchResultItem,
+                    {
+                      backgroundColor: theme.bg.surfaceElevated,
+                      borderColor: theme.bg.border,
+                    },
                     pressed && styles.miniCardPressed,
                   ]}
                 >
                   <Ionicons
                     name={book.format === 'EPUB' ? 'book' : 'document-text'}
                     size={22}
-                    color={Colors.gold.primary}
+                    color={theme.accent.primary}
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.searchResultTitle} numberOfLines={1}>
+                    <Text
+                      style={[styles.searchResultTitle, { color: theme.text.primary }]}
+                      numberOfLines={1}
+                    >
                       {book.title}
                     </Text>
-                    <Text style={styles.searchResultAuthor}>by {book.author}</Text>
+                    <Text style={[styles.searchResultAuthor, { color: theme.text.secondary }]}>
+                      by {book.author}
+                    </Text>
                   </View>
-                  <View style={styles.miniFormatTag}>
-                    <Text style={styles.miniFormatText}>{book.format}</Text>
+                  <View
+                    style={[
+                      styles.miniFormatTag,
+                      {
+                        backgroundColor: theme.bg.darkest,
+                        borderColor: theme.accent.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.miniFormatText, { color: theme.accent.primary }]}>
+                      {book.format}
+                    </Text>
                   </View>
                 </Pressable>
               ))
             ) : (
               <View style={styles.noSearchMatch}>
-                <Text style={styles.noSearchMatchText}>
-                  No books found in your library for &quot;{searchQuery}&quot;
+                <Text style={[styles.noSearchMatchText, { color: theme.text.secondary }]}>
+                  No books found in your offline library for &quot;{searchQuery}&quot;
                 </Text>
                 <Pressable
-                  onPress={() =>
-                    router.push({
-                      pathname: '/(tabs)/discover',
-                      params: { q: searchQuery },
-                    })
-                  }
-                  style={styles.searchDiscoverBtn}
+                  onPress={handleImportBook}
+                  style={[styles.searchImportBtn, { backgroundColor: theme.accent.primary }]}
                 >
-                  <Ionicons name="search" size={14} color="#000000" />
-                  <Text style={styles.searchDiscoverBtnText}>
-                    Search &quot;{searchQuery}&quot; on Discover
+                  <Ionicons name="add" size={15} color={theme.text.inverse} />
+                  <Text style={[styles.searchImportBtnText, { color: theme.text.inverse }]}>
+                    Import Book from Device
                   </Text>
                 </Pressable>
               </View>
@@ -239,21 +285,32 @@ export default function HomeScreen() {
 
         {/* Continue Reading Section */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Continue Reading</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>
+            Continue Reading
+          </Text>
           <Pressable
             onPress={() => router.push('/(tabs)/library')}
             accessibilityRole="button"
             accessibilityLabel="View all books in library"
           >
-            <Text style={styles.sectionAction}>View Library</Text>
+            <Text style={[styles.sectionAction, { color: theme.accent.primary }]}>
+              View Library
+            </Text>
           </Pressable>
         </View>
 
         {recentBook ? (
-          /* Recent Real Book Card */
           <Card variant="goldAccent" style={styles.recentBookCard}>
             <View style={styles.recentContent}>
-              <View style={styles.recentCoverBox}>
+              <View
+                style={[
+                  styles.recentCoverBox,
+                  {
+                    backgroundColor: theme.bg.surfaceElevated,
+                    borderColor: theme.bg.border,
+                  },
+                ]}
+              >
                 {recentBook.coverUri ? (
                   <Image
                     source={{ uri: recentBook.coverUri }}
@@ -264,37 +321,62 @@ export default function HomeScreen() {
                   <Ionicons
                     name={recentBook.format === 'EPUB' ? 'book' : 'document-text'}
                     size={28}
-                    color={Colors.gold.primary}
+                    color={theme.accent.primary}
                   />
                 )}
-                <View style={styles.recentFormatTag}>
-                  <Text style={styles.recentFormatText}>{recentBook.format}</Text>
+                <View
+                  style={[
+                    styles.recentFormatTag,
+                    {
+                      backgroundColor: theme.bg.darkest,
+                      borderColor: theme.accent.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.recentFormatText, { color: theme.accent.primary }]}>
+                    {recentBook.format}
+                  </Text>
                 </View>
               </View>
 
               <View style={styles.recentDetails}>
-                <Text style={styles.recentTitle} numberOfLines={2}>
+                <Text
+                  style={[styles.recentTitle, { color: theme.text.primary }]}
+                  numberOfLines={2}
+                >
                   {recentBook.title}
                 </Text>
-                <Text style={styles.recentAuthor}>{recentBook.author}</Text>
-                <Text style={styles.recentMeta}>
+                <Text style={[styles.recentAuthor, { color: theme.text.secondary }]}>
+                  {recentBook.author}
+                </Text>
+                <Text style={[styles.recentMeta, { color: theme.text.tertiary }]}>
                   {recentBook.currentPage && recentBook.currentPage > 0
-                    ? `Page ${recentBook.currentPage}${recentBook.totalPages ? ` of ${recentBook.totalPages}` : ''} • `
+                    ? `Page ${recentBook.currentPage}${
+                        recentBook.totalPages ? ` of ${recentBook.totalPages}` : ''
+                      } • `
                     : `Added ${formatDate(recentBook.addedAt)} • `}
                   {formatFileSize(recentBook.fileSizeBytes)}
                 </Text>
 
                 {recentBook.progressPercent > 0 && (
                   <View style={styles.recentProgressContainer}>
-                    <View style={styles.recentProgressBarBg}>
+                    <View
+                      style={[
+                        styles.recentProgressBarBg,
+                        { backgroundColor: theme.bg.surfaceHighlight },
+                      ]}
+                    >
                       <View
                         style={[
                           styles.recentProgressBarFill,
-                          { width: `${Math.min(100, Math.max(5, recentBook.progressPercent))}%` },
+                          {
+                            backgroundColor: theme.accent.primary,
+                            width: `${Math.min(100, Math.max(5, recentBook.progressPercent))}%`,
+                          },
                         ]}
                       />
                     </View>
-                    <Text style={styles.recentProgressPercent}>
+                    <Text style={[styles.recentProgressPercent, { color: theme.accent.primary }]}>
                       {recentBook.progressPercent}%
                     </Text>
                   </View>
@@ -310,45 +392,50 @@ export default function HomeScreen() {
                 size="md"
                 style={styles.continueButton}
               />
-              <Button
-                title="Manage"
-                onPress={() => router.push('/(tabs)/library')}
-                variant="secondary"
-                size="md"
-                style={styles.manageButton}
-              />
+              <Pressable
+                onPress={() => handleOpenStoryStudio(recentBook)}
+                accessibilityRole="button"
+                accessibilityLabel="Share reading status story"
+                style={({ pressed }) => [
+                  styles.storyQuickBtn,
+                  {
+                    backgroundColor: theme.bg.surfaceElevated,
+                    borderColor: theme.accent.border,
+                  },
+                  pressed && styles.miniCardPressed,
+                ]}
+              >
+                <Ionicons name="share-social-outline" size={18} color={theme.accent.primary} />
+              </Pressable>
             </View>
           </Card>
         ) : (
-          /* Honest Empty State when 0 books exist */
           <Card variant="default" style={styles.continueReadingCard}>
             <EmptyState
-              icon={
-                <Ionicons
-                  name="book-outline"
-                  size={30}
-                  color={Colors.gold.primary}
-                />
-              }
+              icon={<Ionicons name="book-outline" size={30} color={theme.accent.primary} />}
               title="No Book in Progress"
-              description="Your recent reads will appear here with your saved position, bookmarks, and progress."
+              description="Your imported PDF, EPUB, and TXT books will appear here with saved position, highlights, and bookmarks."
               actionTitle={isImporting ? 'Importing...' : '+ Import Book'}
               onActionPress={handleImportBook}
             />
           </Card>
         )}
 
-        {/* Recently Added Books Section if multiple books exist */}
+        {/* Recently Added Books */}
         {otherRecentBooks.length > 0 && (
           <>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Recently Added</Text>
+              <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>
+                Recently Added
+              </Text>
               <Pressable
                 onPress={() => router.push('/(tabs)/library')}
                 accessibilityRole="button"
                 accessibilityLabel="View all books"
               >
-                <Text style={styles.sectionAction}>See All ({books.length})</Text>
+                <Text style={[styles.sectionAction, { color: theme.accent.primary }]}>
+                  See All ({books.length})
+                </Text>
               </Pressable>
             </View>
 
@@ -368,12 +455,21 @@ export default function HomeScreen() {
                   }
                   style={({ pressed }) => [
                     styles.miniBookCard,
+                    {
+                      backgroundColor: theme.bg.surface,
+                      borderColor: theme.bg.border,
+                    },
                     pressed && styles.miniCardPressed,
                   ]}
                   accessibilityRole="button"
                   accessibilityLabel={`Read ${item.title}`}
                 >
-                  <View style={styles.miniCoverBox}>
+                  <View
+                    style={[
+                      styles.miniCoverBox,
+                      { backgroundColor: theme.bg.surfaceElevated },
+                    ]}
+                  >
                     {item.coverUri ? (
                       <Image
                         source={{ uri: item.coverUri }}
@@ -390,17 +486,33 @@ export default function HomeScreen() {
                             : 'document'
                         }
                         size={20}
-                        color={Colors.gold.primary}
+                        color={theme.accent.primary}
                       />
                     )}
-                    <View style={styles.miniFormatTag}>
-                      <Text style={styles.miniFormatText}>{item.format}</Text>
+                    <View
+                      style={[
+                        styles.miniFormatTag,
+                        {
+                          backgroundColor: theme.bg.darkest,
+                          borderColor: theme.accent.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.miniFormatText, { color: theme.accent.primary }]}>
+                        {item.format}
+                      </Text>
                     </View>
                   </View>
-                  <Text style={styles.miniTitle} numberOfLines={2}>
+                  <Text
+                    style={[styles.miniTitle, { color: theme.text.primary }]}
+                    numberOfLines={2}
+                  >
                     {item.title}
                   </Text>
-                  <Text style={styles.miniAuthor} numberOfLines={1}>
+                  <Text
+                    style={[styles.miniAuthor, { color: theme.text.tertiary }]}
+                    numberOfLines={1}
+                  >
                     {item.author}
                   </Text>
                 </Pressable>
@@ -409,40 +521,52 @@ export default function HomeScreen() {
           </>
         )}
 
-        {/* Quick Action Shortcuts (Library, Discover) with real book count */}
+        {/* Quick Action Shortcuts (Library & Post Reading Story) */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Quick Access</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Quick Access</Text>
         </View>
         <ActionShortcuts
           onImportPress={handleImportBook}
+          onShareStoryPress={() => handleOpenStoryStudio(recentBook)}
+          onOpenNotebookPress={() => setIsNotebookOpen(true)}
           bookCount={books.length}
         />
 
         {/* Compact Reading Progress & Habit Tracker */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Reading Habit</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text.primary }]}>Reading Habit</Text>
           <Pressable
             onPress={() => router.push('/(tabs)/insights')}
             accessibilityRole="button"
             accessibilityLabel="View all reading insights"
           >
-            <Text style={styles.sectionAction}>Detailed Stats</Text>
+            <Text style={[styles.sectionAction, { color: theme.accent.primary }]}>
+              Detailed Stats
+            </Text>
           </Pressable>
         </View>
         <QuickStatsCard />
 
-        {/* Primary Call to Action Banner */}
+        {/* Offline Import Banner */}
         <Card variant="goldAccent" style={styles.importBanner}>
           <View style={styles.bannerContent}>
-            <View style={styles.bannerIconBox}>
-              <Ionicons name="folder-open" size={24} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.bannerIconBox,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="folder-open" size={24} color={theme.accent.primary} />
             </View>
             <View style={styles.bannerTextBox}>
-              <Text style={styles.bannerTitle}>
-                {books.length > 0 ? 'Add More to Your Library' : 'Build Your Digital Library'}
+              <Text style={[styles.bannerTitle, { color: theme.text.primary }]}>
+                {books.length > 0 ? 'Add More to Your Library' : 'Build Your Offline Library'}
               </Text>
-              <Text style={styles.bannerSub}>
-                Import PDF documents, EPUB e-books, or TXT study notes directly into offline storage.
+              <Text style={[styles.bannerSub, { color: theme.text.secondary }]}>
+                Import PDF documents, EPUB e-books, or TXT files directly into 100% offline storage.
               </Text>
             </View>
           </View>
@@ -455,6 +579,24 @@ export default function HomeScreen() {
           />
         </Card>
       </ScrollView>
+
+      {/* Reading Story Studio Modal */}
+      <ReadingStoryModal
+        visible={isStoryModalOpen}
+        initialBook={storyTargetBook}
+        initialQuote={storyQuote}
+        onClose={() => {
+          setIsStoryModalOpen(false);
+          setStoryQuote(null);
+        }}
+      />
+
+      {/* Highlights & Notes Notebook */}
+      <HighlightsNotebookModal
+        visible={isNotebookOpen}
+        onClose={() => setIsNotebookOpen(false)}
+        onShareQuote={(book, quote) => handleOpenStoryStudio(book, quote)}
+      />
     </SafeAreaView>
   );
 }
@@ -462,13 +604,10 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.midnight.background,
   },
   stickyHeaderContainer: {
-    backgroundColor: Colors.midnight.background,
     zIndex: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
   },
   stickyHeaderContent: {
     paddingHorizontal: Spacing.lg,
@@ -501,9 +640,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.midnight.surface,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -514,10 +651,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xxs,
   },
   searchResultsContainer: {
-    backgroundColor: Colors.midnight.surface,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.md,
     marginBottom: Spacing.lg,
     gap: Spacing.sm,
@@ -526,20 +661,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.md,
     padding: Spacing.sm,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
   },
   searchResultTitle: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
   },
   searchResultAuthor: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     marginTop: 2,
   },
   noSearchMatch: {
@@ -549,22 +680,19 @@ const styles = StyleSheet.create({
   },
   noSearchMatchText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     textAlign: 'center',
   },
-  searchDiscoverBtn: {
+  searchImportBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: Colors.gold.primary,
     paddingVertical: 7,
     paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.sm,
   },
-  searchDiscoverBtnText: {
+  searchImportBtnText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: '#000000',
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -574,13 +702,12 @@ const styles = StyleSheet.create({
     marginTop: Spacing.xs,
   },
   sectionTitle: {
-    ...Typography.headline,
     fontSize: FontSize.lg,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
+    lineHeight: 24,
   },
   sectionAction: {
     fontSize: FontSize.sm,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.medium,
   },
   continueReadingCard: {
@@ -600,9 +727,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 76,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -617,9 +742,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 3,
     right: 3,
-    backgroundColor: 'rgba(11, 14, 20, 0.88)',
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
@@ -627,25 +750,21 @@ const styles = StyleSheet.create({
   recentFormatText: {
     fontSize: 9,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   recentDetails: {
     flex: 1,
   },
   recentTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
     lineHeight: 20,
   },
   recentAuthor: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
     marginTop: 2,
   },
   recentMeta: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 4,
   },
   recentProgressContainer: {
@@ -658,18 +777,15 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.midnight.surfaceHighlight,
     overflow: 'hidden',
   },
   recentProgressBarFill: {
     height: '100%',
     borderRadius: 2,
-    backgroundColor: Colors.gold.primary,
   },
   recentProgressPercent: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   horizontalBooksScroll: {
     gap: Spacing.sm,
@@ -678,9 +794,7 @@ const styles = StyleSheet.create({
   },
   miniBookCard: {
     width: 120,
-    backgroundColor: Colors.midnight.surface,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     borderRadius: BorderRadius.md,
     padding: Spacing.sm,
   },
@@ -692,7 +806,6 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 80,
     borderRadius: BorderRadius.xs,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
@@ -707,9 +820,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 2,
     right: 2,
-    backgroundColor: 'rgba(11, 14, 20, 0.88)',
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 3,
     paddingVertical: 1,
     borderRadius: 2,
@@ -717,28 +828,31 @@ const styles = StyleSheet.create({
   miniFormatText: {
     fontSize: 8,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   miniTitle: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
     lineHeight: 16,
   },
   miniAuthor: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 2,
   },
   recentActionsRow: {
     flexDirection: 'row',
     gap: Spacing.xs,
+    alignItems: 'center',
   },
   continueButton: {
     flex: 1,
   },
-  manageButton: {
-    width: 90,
+  storyQuickBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   importBanner: {
     padding: Spacing.md,
@@ -754,9 +868,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -764,13 +876,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bannerTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
+    lineHeight: 22,
   },
   bannerSub: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
     marginTop: 2,
     lineHeight: 18,
   },

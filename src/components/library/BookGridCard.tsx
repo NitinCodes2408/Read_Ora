@@ -8,9 +8,9 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Book } from '@/types';
-import { Colors } from '@/constants/colors';
 import { BorderRadius } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface BookGridCardProps {
   book: Book;
@@ -27,6 +27,8 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
   onPress,
   onOptionsPress,
 }) => {
+  const { theme } = useAppTheme();
+
   const getFormatIcon = () => {
     switch (book.format) {
       case 'PDF':
@@ -43,7 +45,17 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
   return (
     <View style={[styles.cardContainer, { width: itemWidth }]}>
       {/* Book Cover Container */}
-      <View style={[styles.coverContainer, { width: itemWidth, height: coverHeight }]}>
+      <View
+        style={[
+          styles.coverContainer,
+          {
+            width: itemWidth,
+            height: coverHeight,
+            backgroundColor: theme.bg.surface,
+            borderColor: theme.bg.border,
+          },
+        ]}
+      >
         <Pressable
           onPress={onPress}
           onLongPress={onOptionsPress}
@@ -63,18 +75,36 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
               resizeMode="cover"
             />
           ) : (
-            <View style={styles.fallbackCover}>
+            <View
+              style={[
+                styles.fallbackCover,
+                { backgroundColor: theme.bg.surfaceElevated },
+              ]}
+            >
               <View style={styles.fallbackPattern}>
                 <Ionicons
                   name={getFormatIcon()}
                   size={26}
-                  color={Colors.gold.primary}
+                  color={theme.accent.primary}
                 />
-                <Text style={styles.fallbackTitle} numberOfLines={2}>
+                <Text
+                  style={[styles.fallbackTitle, { color: theme.text.primary }]}
+                  numberOfLines={2}
+                >
                   {book.title}
                 </Text>
-                <View style={styles.fallbackBadge}>
-                  <Text style={styles.fallbackBadgeText}>{book.format}</Text>
+                <View
+                  style={[
+                    styles.fallbackBadge,
+                    {
+                      backgroundColor: theme.accent.glow,
+                      borderColor: theme.accent.border,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.fallbackBadgeText, { color: theme.accent.primary }]}>
+                    {book.format}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -86,14 +116,17 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
               <View
                 style={[
                   styles.progressBarFill,
-                  { width: `${Math.min(100, Math.max(5, book.progressPercent))}%` },
+                  {
+                    backgroundColor: theme.accent.primary,
+                    width: `${Math.min(100, Math.max(5, book.progressPercent))}%`,
+                  },
                 ]}
               />
             </View>
           )}
         </Pressable>
 
-        {/* Options Button (3 dots) - SIBLING to cover pressable, NOT nested */}
+        {/* Options Button (3 dots) */}
         {onOptionsPress && (
           <Pressable
             onPress={onOptionsPress}
@@ -102,7 +135,11 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
             accessibilityLabel={`Options for ${book.title}`}
             style={({ pressed }) => [
               styles.optionsBtn,
-              pressed && styles.optionsBtnPressed,
+              pressed && {
+                backgroundColor: theme.accent.primary,
+                borderColor: theme.accent.primary,
+                transform: [{ scale: 0.92 }],
+              },
             ]}
           >
             <Ionicons name="ellipsis-vertical" size={13} color="#FFFFFF" />
@@ -122,10 +159,18 @@ export const BookGridCard: React.FC<BookGridCardProps> = ({
           pressed && styles.textPressed,
         ]}
       >
-        <Text style={styles.title} numberOfLines={2} ellipsizeMode="tail">
+        <Text
+          style={[styles.title, { color: theme.text.primary }]}
+          numberOfLines={2}
+          ellipsizeMode="tail"
+        >
           {book.title}
         </Text>
-        <Text style={styles.author} numberOfLines={1} ellipsizeMode="tail">
+        <Text
+          style={[styles.author, { color: theme.text.secondary }]}
+          numberOfLines={1}
+          ellipsizeMode="tail"
+        >
           {book.author || 'Unknown Author'}
         </Text>
       </Pressable>
@@ -153,13 +198,11 @@ const styles = StyleSheet.create({
   },
   coverContainer: {
     borderRadius: BorderRadius.md,
-    backgroundColor: '#161922',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     overflow: 'hidden',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
+    shadowOpacity: 0.25,
     shadowRadius: 6,
     elevation: 4,
     position: 'relative',
@@ -170,7 +213,6 @@ const styles = StyleSheet.create({
   },
   fallbackCover: {
     flex: 1,
-    backgroundColor: '#171B26',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 8,
@@ -184,16 +226,13 @@ const styles = StyleSheet.create({
   fallbackTitle: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.semiBold,
-    color: '#E0E6F0',
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 13,
   },
   fallbackBadge: {
     marginTop: 8,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 5,
     paddingVertical: 1,
     borderRadius: 3,
@@ -201,7 +240,6 @@ const styles = StyleSheet.create({
   fallbackBadgeText: {
     fontSize: 9,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   progressBarBg: {
     position: 'absolute',
@@ -209,16 +247,14 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 3,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   progressBarFill: {
     height: '100%',
-    backgroundColor: Colors.gold.primary,
   },
   title: {
     fontSize: 12.5,
     fontWeight: '600',
-    color: '#FFFFFF',
     marginTop: 7,
     lineHeight: 16,
     letterSpacing: -0.2,
@@ -226,7 +262,6 @@ const styles = StyleSheet.create({
   author: {
     fontSize: 11,
     fontWeight: '400',
-    color: '#8E95A5',
     marginTop: 2,
     lineHeight: 14,
   },
@@ -248,10 +283,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.4,
     shadowRadius: 3,
     elevation: 3,
-  },
-  optionsBtnPressed: {
-    backgroundColor: Colors.gold.primary,
-    borderColor: Colors.gold.primary,
-    transform: [{ scale: 0.92 }],
   },
 });

@@ -2,9 +2,9 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { getAppTheme } from '@/constants/themes';
 import { ThemeMode } from '@/types';
 
 interface ReaderHeaderProps {
@@ -12,10 +12,15 @@ interface ReaderHeaderProps {
   subtitle?: string;
   themeMode: ThemeMode;
   isBookmarked: boolean;
+  focusActive?: boolean;
+  dndActive?: boolean;
+  onToggleFocus?: () => void;
   onBack: () => void;
   onToggleBookmark: () => void;
   onOpenControls: () => void;
   onOpenToc: () => void;
+  onOpenSearch?: () => void;
+  onShareStory?: () => void;
 }
 
 export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
@@ -23,45 +28,25 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
   subtitle,
   themeMode,
   isBookmarked,
+  focusActive = false,
+  dndActive = false,
+  onToggleFocus,
   onBack,
   onToggleBookmark,
   onOpenControls,
   onOpenToc,
+  onOpenSearch,
+  onShareStory,
 }) => {
   const insets = useSafeAreaInsets();
+  const activeTheme = getAppTheme(themeMode);
 
-  const isMidnight = themeMode === 'midnight';
-  const isSepia = themeMode === 'sepia';
-
-  const bgColor = isMidnight
-    ? 'rgba(11, 14, 20, 0.95)'
-    : isSepia
-    ? 'rgba(239, 231, 211, 0.96)'
-    : 'rgba(250, 246, 238, 0.96)';
-
-  const borderColor = isMidnight
-    ? Colors.midnight.border
-    : isSepia
-    ? 'rgba(197, 154, 61, 0.25)'
-    : 'rgba(232, 224, 208, 0.8)';
-
-  const textColor = isMidnight
-    ? Colors.text.primary
-    : isSepia
-    ? '#2D2319'
-    : Colors.ivory.text;
-
-  const subtextColor = isMidnight
-    ? Colors.text.secondary
-    : isSepia
-    ? '#6D5B4B'
-    : Colors.ivory.textMuted;
-
-  const iconColor = isMidnight
-    ? Colors.text.primary
-    : isSepia
-    ? '#2D2319'
-    : Colors.ivory.text;
+  const bgColor = activeTheme.reader.headerBg;
+  const borderColor = activeTheme.reader.border;
+  const textColor = activeTheme.reader.text;
+  const subtextColor = activeTheme.reader.subtext;
+  const iconColor = activeTheme.reader.text;
+  const accentColor = activeTheme.reader.accent;
 
   return (
     <View
@@ -101,9 +86,48 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
           ) : null}
         </View>
 
-        {/* Actions Row: TOC, Bookmark, Controls */}
+        {/* Actions Row: Focus, Share Story, TOC, Bookmark, Controls */}
         <View style={styles.actionsRow}>
-          {/* Table of Contents / Bookmarks */}
+          {onToggleFocus ? (
+            <Pressable
+              onPress={onToggleFocus}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={focusActive ? 'Disable Focus Reading Mode' : 'Enable Focus Reading Mode'}
+            >
+              <Ionicons
+                name={dndActive ? 'shield-checkmark' : focusActive ? 'moon' : 'moon-outline'}
+                size={19}
+                color={focusActive ? accentColor : subtextColor}
+              />
+            </Pressable>
+          ) : null}
+
+          {onShareStory ? (
+            <Pressable
+              onPress={onShareStory}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Share reading status story"
+            >
+              <Ionicons name="share-social-outline" size={20} color={accentColor} />
+            </Pressable>
+          ) : null}
+
+          {onOpenSearch ? (
+            <Pressable
+              onPress={onOpenSearch}
+              hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Search inside book"
+            >
+              <Ionicons name="search-outline" size={20} color={iconColor} />
+            </Pressable>
+          ) : null}
+
           <Pressable
             onPress={onOpenToc}
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
@@ -114,7 +138,6 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
             <Ionicons name="list" size={21} color={iconColor} />
           </Pressable>
 
-          {/* Bookmark Toggle */}
           <Pressable
             onPress={onToggleBookmark}
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
@@ -125,11 +148,10 @@ export const ReaderHeader: React.FC<ReaderHeaderProps> = ({
             <Ionicons
               name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
               size={21}
-              color={isBookmarked ? Colors.gold.primary : iconColor}
+              color={isBookmarked ? accentColor : iconColor}
             />
           </Pressable>
 
-          {/* Reading Preferences / Typography */}
           <Pressable
             onPress={onOpenControls}
             hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
@@ -162,8 +184,8 @@ const styles = StyleSheet.create({
     gap: Spacing.xs,
   },
   iconBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     borderRadius: BorderRadius.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -186,7 +208,7 @@ const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   controlsBtn: {
     paddingHorizontal: 8,

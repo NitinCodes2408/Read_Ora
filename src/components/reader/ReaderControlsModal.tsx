@@ -5,12 +5,15 @@ import {
   Text,
   StyleSheet,
   Pressable,
+  ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
-import { UserPreferences, ThemeMode, BookFormat } from '@/types';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { THEME_LIST } from '@/constants/themes';
+import { useAppTheme } from '@/context/ThemeContext';
+import { getFocusDndStatus, openFocusDndSettings } from '@/services/focusModeService';
+import { UserPreferences, BookFormat } from '@/types';
 
 interface ReaderControlsModalProps {
   visible: boolean;
@@ -27,14 +30,12 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
   onUpdatePreferences,
   format,
 }) => {
+  const { theme } = useAppTheme();
   const currentTheme = preferences.themeMode;
   const isPdf = format === 'PDF';
-
-  const themes: { id: ThemeMode; label: string; swatch: string; text: string }[] = [
-    { id: 'midnight', label: 'Midnight', swatch: '#0B0E14', text: '#F8FAFC' },
-    { id: 'sepia', label: 'Sepia', swatch: '#EFE7D3', text: '#2D2319' },
-    { id: 'ivory', label: 'Ivory', swatch: '#FAF6EE', text: '#1C1917' },
-  ];
+  const focusEnabled = preferences.focusModeEnabled ?? true;
+  const dndEnabled = preferences.dndShieldEnabled ?? true;
+  const dndInfo = getFocusDndStatus();
 
   const fontSizePresets = [
     { label: 'Small', size: 15 },
@@ -76,14 +77,28 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: theme.overlay.dark }]}
+        onPress={onClose}
+      >
+        <Pressable
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.bg.surface,
+              borderColor: theme.bg.border,
+            },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
           {/* Header */}
           <View style={styles.headerRow}>
             <View>
-              <Text style={styles.sheetTitle}>Reading Appearance & Engine</Text>
+              <Text style={[styles.sheetTitle, { color: theme.text.primary }]}>
+                Reading & App Theme
+              </Text>
               {format ? (
-                <Text style={styles.sheetFormatBadge}>
+                <Text style={[styles.sheetFormatBadge, { color: theme.accent.primary }]}>
                   Format: {format} {isPdf ? '(Fixed Layout)' : '(Reflowable Text)'}
                 </Text>
               ) : null}
@@ -91,16 +106,22 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
             <Pressable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={styles.closeBtn}
+              style={[styles.closeBtn, { backgroundColor: theme.bg.surfaceElevated }]}
             >
-              <Ionicons name="close" size={20} color={Colors.text.secondary} />
+              <Ionicons name="close" size={20} color={theme.text.secondary} />
             </Pressable>
           </View>
 
-          {/* Section 1: Themes */}
-          <Text style={styles.sectionLabel}>COLOR THEME</Text>
-          <View style={styles.themeRow}>
-            {themes.map((t) => {
+          {/* Section 1: Whole-App Color Themes */}
+          <Text style={[styles.sectionLabel, { color: theme.text.tertiary }]}>
+            COLOR THEME (APPLIES APP-WIDE)
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.themeRow}
+          >
+            {THEME_LIST.map((t) => {
               const isActive = currentTheme === t.id;
               return (
                 <Pressable
@@ -108,30 +129,45 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                   onPress={() => onUpdatePreferences({ themeMode: t.id })}
                   style={[
                     styles.themeOption,
-                    { backgroundColor: t.swatch },
-                    isActive && styles.themeOptionActive,
+                    {
+                      backgroundColor: t.swatch,
+                      borderColor: isActive ? theme.accent.primary : theme.bg.border,
+                    },
                   ]}
                 >
-                  <Text style={[styles.themeOptionText, { color: t.text }]}>
-                    {t.label}
+                  <Text
+                    style={[styles.themeOptionText, { color: t.reader.text }]}
+                    numberOfLines={1}
+                  >
+                    {t.id.charAt(0).toUpperCase() + t.id.slice(1)}
                   </Text>
                   {isActive && (
                     <View style={styles.themeActiveDot}>
-                      <Ionicons name="checkmark" size={14} color={Colors.gold.primary} />
+                      <Ionicons name="checkmark" size={12} color={t.accent.primary} />
                     </View>
                   )}
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
 
           {/* PDF Format Limitation Notice */}
           {isPdf ? (
-            <View style={styles.formatNoticeCard}>
-              <Ionicons name="information-circle" size={18} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.formatNoticeCard,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="information-circle" size={18} color={theme.accent.primary} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.formatNoticeTitle}>Fixed-Layout PDF Document</Text>
-                <Text style={styles.formatNoticeText}>
+                <Text style={[styles.formatNoticeTitle, { color: theme.accent.primary }]}>
+                  Fixed-Layout PDF Document
+                </Text>
+                <Text style={[styles.formatNoticeText, { color: theme.text.secondary }]}>
                   Typography reflow (font size, font family, line spacing) is not supported for PDF files. PDF pages operate in Page-by-Page navigation mode with pinch/zoom.
                 </Text>
               </View>
@@ -139,11 +175,15 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
           ) : null}
 
           {/* Section 2: Font Size Presets & Stepper */}
-          <Text style={[styles.sectionLabel, isPdf && styles.labelDisabled]}>
+          <Text
+            style={[
+              styles.sectionLabel,
+              { color: isPdf ? theme.text.disabled : theme.text.tertiary },
+            ]}
+          >
             FONT SIZE {isPdf ? '(Unavailable for PDF)' : ''}
           </Text>
           <View style={[styles.fontSizeContainer, isPdf && styles.disabledSection]}>
-            {/* Quick Presets */}
             <View style={styles.presetGroup}>
               {fontSizePresets.map((p) => {
                 const isSelected = preferences.fontSize === p.size;
@@ -154,13 +194,21 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                     onPress={() => onUpdatePreferences({ fontSize: p.size })}
                     style={[
                       styles.presetBtn,
-                      isSelected && styles.presetBtnActive,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.accent.glow
+                          : theme.bg.surfaceElevated,
+                        borderColor: isSelected ? theme.accent.primary : theme.bg.border,
+                      },
                     ]}
                   >
                     <Text
                       style={[
                         styles.presetBtnText,
-                        isSelected && styles.presetBtnTextActive,
+                        {
+                          color: isSelected ? theme.accent.primary : theme.text.secondary,
+                          fontWeight: isSelected ? FontWeight.bold : FontWeight.medium,
+                        },
                       ]}
                     >
                       {p.label} ({p.size})
@@ -170,8 +218,15 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
               })}
             </View>
 
-            {/* Stepper Fine-tuning */}
-            <View style={styles.fontSizeStepperRow}>
+            <View
+              style={[
+                styles.fontSizeStepperRow,
+                {
+                  backgroundColor: theme.bg.surfaceElevated,
+                  borderColor: theme.bg.border,
+                },
+              ]}
+            >
               <Pressable
                 onPress={handleDecreaseFont}
                 disabled={isPdf || preferences.fontSize <= 12}
@@ -181,11 +236,15 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                 ]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.fontStepperMinus}>A-</Text>
+                <Text style={[styles.fontStepperMinus, { color: theme.text.primary }]}>
+                  A-
+                </Text>
               </Pressable>
 
               <View style={styles.fontSizeDisplay}>
-                <Text style={styles.fontSizeValue}>{preferences.fontSize} pt</Text>
+                <Text style={[styles.fontSizeValue, { color: theme.accent.primary }]}>
+                  {preferences.fontSize} pt
+                </Text>
               </View>
 
               <Pressable
@@ -197,13 +256,20 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                 ]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Text style={styles.fontStepperPlus}>A+</Text>
+                <Text style={[styles.fontStepperPlus, { color: theme.text.primary }]}>
+                  A+
+                </Text>
               </Pressable>
             </View>
           </View>
 
           {/* Section 3: Font Family */}
-          <Text style={[styles.sectionLabel, isPdf && styles.labelDisabled]}>
+          <Text
+            style={[
+              styles.sectionLabel,
+              { color: isPdf ? theme.text.disabled : theme.text.tertiary },
+            ]}
+          >
             FONT FAMILY {isPdf ? '(Unavailable for PDF)' : ''}
           </Text>
           <View style={[styles.fontFamilyRow, isPdf && styles.disabledSection]}>
@@ -216,13 +282,21 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                   onPress={() => onUpdatePreferences({ fontFamily: f.id })}
                   style={[
                     styles.familyPill,
-                    isActive && styles.familyPillActive,
+                    {
+                      backgroundColor: isActive
+                        ? theme.accent.glow
+                        : theme.bg.surfaceElevated,
+                      borderColor: isActive ? theme.accent.primary : theme.bg.border,
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.familyPillText,
-                      isActive && styles.familyPillTextActive,
+                      {
+                        color: isActive ? theme.accent.primary : theme.text.secondary,
+                        fontWeight: isActive ? FontWeight.bold : FontWeight.regular,
+                      },
                     ]}
                   >
                     {f.label}
@@ -233,7 +307,12 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
           </View>
 
           {/* Section 4: Line Spacing */}
-          <Text style={[styles.sectionLabel, isPdf && styles.labelDisabled]}>
+          <Text
+            style={[
+              styles.sectionLabel,
+              { color: isPdf ? theme.text.disabled : theme.text.tertiary },
+            ]}
+          >
             LINE SPACING {isPdf ? '(Unavailable for PDF)' : ''}
           </Text>
           <View style={[styles.spacingRow, isPdf && styles.disabledSection]}>
@@ -248,13 +327,21 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                   onPress={() => onUpdatePreferences({ lineSpacing: s.id })}
                   style={[
                     styles.spacingPill,
-                    isActive && styles.spacingPillActive,
+                    {
+                      backgroundColor: isActive
+                        ? theme.accent.glow
+                        : theme.bg.surfaceElevated,
+                      borderColor: isActive ? theme.accent.primary : theme.bg.border,
+                    },
                   ]}
                 >
                   <Text
                     style={[
                       styles.spacingPillText,
-                      isActive && styles.spacingPillTextActive,
+                      {
+                        color: isActive ? theme.accent.primary : theme.text.secondary,
+                        fontWeight: isActive ? FontWeight.bold : FontWeight.regular,
+                      },
                     ]}
                   >
                     {s.label} ({s.ratio})
@@ -264,15 +351,25 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
             })}
           </View>
 
-          {/* Section 5: Reading Mode (Paged vs Scroll) */}
-          <Text style={styles.sectionLabel}>READING NAVIGATION MODE</Text>
+          {/* Section 5: Reading Mode */}
+          <Text style={[styles.sectionLabel, { color: theme.text.tertiary }]}>
+            READING NAVIGATION MODE
+          </Text>
           <View style={styles.modeRow}>
-            {/* Page-by-Page: Supported on All Formats */}
             <Pressable
               onPress={() => onUpdatePreferences({ readingMode: 'paged' })}
               style={[
                 styles.modePill,
-                preferences.readingMode === 'paged' && styles.modePillActive,
+                {
+                  backgroundColor:
+                    preferences.readingMode === 'paged'
+                      ? theme.accent.glow
+                      : theme.bg.surfaceElevated,
+                  borderColor:
+                    preferences.readingMode === 'paged'
+                      ? theme.accent.primary
+                      : theme.bg.border,
+                },
               ]}
             >
               <Ionicons
@@ -280,24 +377,34 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                 size={16}
                 color={
                   preferences.readingMode === 'paged'
-                    ? Colors.gold.primary
-                    : Colors.text.secondary
+                    ? theme.accent.primary
+                    : theme.text.secondary
                 }
               />
               <View style={styles.modePillCol}>
                 <Text
                   style={[
                     styles.modePillText,
-                    preferences.readingMode === 'paged' && styles.modePillTextActive,
+                    {
+                      color:
+                        preferences.readingMode === 'paged'
+                          ? theme.accent.primary
+                          : theme.text.secondary,
+                      fontWeight:
+                        preferences.readingMode === 'paged'
+                          ? FontWeight.bold
+                          : FontWeight.medium,
+                    },
                   ]}
                 >
                   Page-by-Page
                 </Text>
-                <Text style={styles.modeFormatTag}>All Formats</Text>
+                <Text style={[styles.modeFormatTag, { color: theme.text.tertiary }]}>
+                  All Formats
+                </Text>
               </View>
             </Pressable>
 
-            {/* Continuous Scroll: Supported on EPUB & TXT */}
             <Pressable
               onPress={() => {
                 if (isPdf) return;
@@ -306,7 +413,16 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
               disabled={isPdf}
               style={[
                 styles.modePill,
-                preferences.readingMode === 'scroll' && !isPdf && styles.modePillActive,
+                {
+                  backgroundColor:
+                    preferences.readingMode === 'scroll' && !isPdf
+                      ? theme.accent.glow
+                      : theme.bg.surfaceElevated,
+                  borderColor:
+                    preferences.readingMode === 'scroll' && !isPdf
+                      ? theme.accent.primary
+                      : theme.bg.border,
+                },
                 isPdf && styles.modePillDisabled,
               ]}
             >
@@ -315,28 +431,129 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
                 size={16}
                 color={
                   isPdf
-                    ? Colors.text.disabled
+                    ? theme.text.disabled
                     : preferences.readingMode === 'scroll'
-                    ? Colors.gold.primary
-                    : Colors.text.secondary
+                    ? theme.accent.primary
+                    : theme.text.secondary
                 }
               />
               <View style={styles.modePillCol}>
                 <Text
                   style={[
                     styles.modePillText,
-                    isPdf && styles.modePillTextDisabled,
-                    preferences.readingMode === 'scroll' && !isPdf && styles.modePillTextActive,
+                    {
+                      color: isPdf
+                        ? theme.text.disabled
+                        : preferences.readingMode === 'scroll'
+                        ? theme.accent.primary
+                        : theme.text.secondary,
+                      fontWeight:
+                        preferences.readingMode === 'scroll' && !isPdf
+                          ? FontWeight.bold
+                          : FontWeight.medium,
+                    },
                   ]}
                 >
                   Continuous Scroll
                 </Text>
-                <Text style={styles.modeFormatTag}>
+                <Text style={[styles.modeFormatTag, { color: theme.text.tertiary }]}>
                   {isPdf ? 'Not supported in PDF' : 'EPUB & TXT'}
                 </Text>
               </View>
             </Pressable>
           </View>
+
+          {/* Section 6: Focus & Notification Shield */}
+          <Text style={[styles.sectionLabel, { color: theme.text.tertiary }]}>
+            FOCUSED READING (NO NOTIFICATIONS)
+          </Text>
+          <View style={styles.modeRow}>
+            <Pressable
+              onPress={() => onUpdatePreferences({ focusModeEnabled: !focusEnabled })}
+              style={[
+                styles.modePill,
+                {
+                  backgroundColor: focusEnabled ? theme.accent.glow : theme.bg.surfaceElevated,
+                  borderColor: focusEnabled ? theme.accent.primary : theme.bg.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={focusEnabled ? 'eye-off-outline' : 'eye-outline'}
+                size={16}
+                color={focusEnabled ? theme.accent.primary : theme.text.secondary}
+              />
+              <View style={styles.modePillCol}>
+                <Text
+                  style={[
+                    styles.modePillText,
+                    {
+                      color: focusEnabled ? theme.accent.primary : theme.text.secondary,
+                      fontWeight: focusEnabled ? FontWeight.bold : FontWeight.medium,
+                    },
+                  ]}
+                >
+                  {focusEnabled ? 'Immersive ON' : 'Immersive OFF'}
+                </Text>
+                <Text style={[styles.modeFormatTag, { color: theme.text.tertiary }]}>
+                  Hide system bars
+                </Text>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => onUpdatePreferences({ dndShieldEnabled: !dndEnabled })}
+              style={[
+                styles.modePill,
+                {
+                  backgroundColor: dndEnabled ? theme.accent.glow : theme.bg.surfaceElevated,
+                  borderColor: dndEnabled ? theme.accent.primary : theme.bg.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={dndEnabled ? 'notifications-off-outline' : 'notifications-outline'}
+                size={16}
+                color={dndEnabled ? theme.accent.primary : theme.text.secondary}
+              />
+              <View style={styles.modePillCol}>
+                <Text
+                  style={[
+                    styles.modePillText,
+                    {
+                      color: dndEnabled ? theme.accent.primary : theme.text.secondary,
+                      fontWeight: dndEnabled ? FontWeight.bold : FontWeight.medium,
+                    },
+                  ]}
+                >
+                  {dndEnabled ? 'DND Shield ON' : 'DND Shield OFF'}
+                </Text>
+                <Text style={[styles.modeFormatTag, { color: theme.text.tertiary }]}>
+                  Mute notifications
+                </Text>
+              </View>
+            </Pressable>
+          </View>
+
+          {dndInfo.nativeAvailable && dndInfo.supported && !dndInfo.granted ? (
+            <Pressable
+              onPress={() => openFocusDndSettings()}
+              style={[
+                styles.formatNoticeCard,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                  marginTop: Spacing.sm,
+                },
+              ]}
+            >
+              <Ionicons name="shield-outline" size={16} color={theme.accent.primary} />
+              <Text style={[styles.formatNoticeText, { color: theme.accent.primary, flex: 1 }]}>
+                Tap to grant Android Do Not Disturb access so incoming notifications stay silent while reading.
+              </Text>
+              <Ionicons name="open-outline" size={14} color={theme.accent.primary} />
+            </Pressable>
+          ) : null}
         </Pressable>
       </Pressable>
     </Modal>
@@ -346,15 +563,12 @@ export const ReaderControlsModal: React.FC<ReaderControlsModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: Colors.overlay.dark,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Colors.midnight.surface,
     borderTopLeftRadius: BorderRadius.xxl,
     borderTopRightRadius: BorderRadius.xxl,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.lg,
     paddingBottom: Spacing.xxl,
   },
@@ -365,13 +579,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.sm,
   },
   sheetTitle: {
-    ...Typography.title3,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
   },
   sheetFormatBadge: {
     fontSize: FontSize.xxs,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.semiBold,
     marginTop: 2,
   },
@@ -379,49 +591,41 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sectionLabel: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.text.tertiary,
     letterSpacing: 0.6,
     marginBottom: Spacing.xs,
     marginTop: Spacing.sm,
   },
-  labelDisabled: {
-    color: Colors.text.disabled,
-  },
   themeRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: 8,
     marginBottom: Spacing.xs,
+    paddingVertical: 2,
   },
   themeOption: {
-    flex: 1,
-    height: 44,
+    paddingHorizontal: 14,
+    height: 40,
     borderRadius: BorderRadius.md,
     borderWidth: 1.5,
-    borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
     gap: 6,
-  },
-  themeOptionActive: {
-    borderColor: Colors.gold.primary,
   },
   themeOptionText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semiBold,
   },
   themeActiveDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(0,0,0,0.45)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -429,9 +633,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.xs,
-    backgroundColor: 'rgba(229, 186, 88, 0.08)',
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     borderRadius: BorderRadius.md,
     padding: Spacing.sm,
     marginTop: Spacing.xs,
@@ -440,12 +642,10 @@ const styles = StyleSheet.create({
   formatNoticeTitle: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     marginBottom: 2,
   },
   formatNoticeText: {
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     lineHeight: 15,
   },
   fontSizeContainer: {
@@ -459,32 +659,18 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  presetBtnActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
-  },
   presetBtnText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-    fontWeight: FontWeight.medium,
-  },
-  presetBtnTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   fontSizeStepperRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: 2,
   },
   fontStepperBtn: {
@@ -497,12 +683,10 @@ const styles = StyleSheet.create({
   fontStepperMinus: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   fontStepperPlus: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   fontSizeDisplay: {
     flex: 1,
@@ -511,7 +695,6 @@ const styles = StyleSheet.create({
   fontSizeValue: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   btnDisabled: {
     opacity: 0.3,
@@ -527,22 +710,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
-  },
-  familyPillActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
   },
   familyPillText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-  },
-  familyPillTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   spacingRow: {
     flexDirection: 'row',
@@ -552,22 +724,11 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
-  },
-  spacingPillActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
   },
   spacingPillText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-  },
-  spacingPillTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   modeRow: {
     flexDirection: 'row',
@@ -582,35 +743,19 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
   },
   modePillCol: {
     alignItems: 'flex-start',
-  },
-  modePillActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
   },
   modePillDisabled: {
     opacity: 0.4,
   },
   modePillText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-    fontWeight: FontWeight.medium,
-  },
-  modePillTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
-  },
-  modePillTextDisabled: {
-    color: Colors.text.disabled,
   },
   modeFormatTag: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 1,
   },
 });

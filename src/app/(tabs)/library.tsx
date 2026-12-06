@@ -15,9 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Book, SortOption } from '@/types';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
 import { Header } from '@/components/common/Header';
 import { SearchInput } from '@/components/common/SearchInput';
 import { Card } from '@/components/common/Card';
@@ -25,16 +24,24 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { FilterBar, FilterType } from '@/components/library/FilterBar';
 import { BookGridCard } from '@/components/library/BookGridCard';
 import { BookActionModal } from '@/components/library/BookActionModal';
+import { ReadingStoryModal } from '@/components/story/ReadingStoryModal';
+import { HighlightsNotebookModal } from '@/components/story/HighlightsNotebookModal';
 import { useLibrary } from '@/hooks/useLibrary';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export default function LibraryScreen() {
   const router = useRouter();
+  const { theme } = useAppTheme();
   const { books, isLoading, refresh, importBook, removeBook, renameBook } = useLibrary();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
+  const [storyBook, setStoryBook] = useState<Book | null>(null);
+  const [storyQuote, setStoryQuote] = useState<string | null>(null);
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
+  const [isNotebookOpen, setIsNotebookOpen] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
 
   // Refresh library data whenever tab comes into focus
@@ -52,7 +59,7 @@ export default function LibraryScreen() {
       if (result.success) {
         Alert.alert(
           'Book Saved in Library',
-          `"${result.book.title}" (${result.book.format}) was successfully stored in your library.`,
+          `"${result.book.title}" (${result.book.format}) was successfully stored in your offline library.`,
           [
             {
               text: 'Read Now',
@@ -101,29 +108,22 @@ export default function LibraryScreen() {
         }
       );
     } else {
-      Alert.alert(
-        'Sort Library',
-        'Choose how to order your books:',
-        [
-          { text: 'Most Recent', onPress: () => setSortOption('recent') },
-          { text: 'Alphabetical (A-Z)', onPress: () => setSortOption('title') },
-          { text: 'File Size', onPress: () => setSortOption('size') },
-          { text: 'Cancel', style: 'cancel' },
-        ]
-      );
+      Alert.alert('Sort Library', 'Choose how to order your books:', [
+        { text: 'Most Recent', onPress: () => setSortOption('recent') },
+        { text: 'Alphabetical (A-Z)', onPress: () => setSortOption('title') },
+        { text: 'File Size', onPress: () => setSortOption('size') },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
     }
   };
 
-  // Filter and sort books based on state
   const displayedBooks = useMemo(() => {
     let result = [...books];
 
-    // Filter by format
     if (activeFilter !== 'ALL') {
       result = result.filter((b) => b.format === activeFilter);
     }
 
-    // Filter by search query
     if (searchQuery.trim().length > 0) {
       const query = searchQuery.toLowerCase().trim();
       result = result.filter(
@@ -134,7 +134,6 @@ export default function LibraryScreen() {
       );
     }
 
-    // Sort
     result.sort((a, b) => {
       if (sortOption === 'title') {
         return a.title.localeCompare(b.title);
@@ -142,7 +141,6 @@ export default function LibraryScreen() {
       if (sortOption === 'size') {
         return b.fileSizeBytes - a.fileSizeBytes;
       }
-      // default 'recent'
       return new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime();
     });
 
@@ -154,30 +152,51 @@ export default function LibraryScreen() {
   const horizontalPadding = isCompact ? 12 : Spacing.lg;
   const gridGap = isCompact ? 8 : 12;
   const numColumns = 3;
-  const availableWidth = screenWidth - (horizontalPadding * 2) - (gridGap * (numColumns - 1));
+  const availableWidth = screenWidth - horizontalPadding * 2 - gridGap * (numColumns - 1);
   const itemWidth = Math.max(56, Math.floor(availableWidth / numColumns));
   const coverHeight = Math.floor(itemWidth * 1.48);
 
-  const bookCountText = `${books.length} ${books.length === 1 ? 'Book' : 'Books'}`;
+  const bookCountText = `${books.length} ${books.length === 1 ? 'Book' : 'Books'} • Offline`;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      {/* Screen Header with Book Count and Add Button */}
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.bg.background }]}
+      edges={['top', 'left', 'right']}
+    >
       <Header
         title="My Library"
         subtitle={bookCountText}
         rightAction={
           <View style={styles.headerRightActions}>
             <Pressable
+              onPress={() => setIsNotebookOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Highlights and Notes Notebook"
+              style={({ pressed }) => [
+                styles.headerSwapButton,
+                {
+                  backgroundColor: theme.bg.surfaceElevated,
+                  borderColor: theme.bg.border,
+                },
+                pressed && styles.buttonPressed,
+              ]}
+            >
+              <Ionicons name="journal-outline" size={17} color={theme.accent.primary} />
+            </Pressable>
+            <Pressable
               onPress={handleSortPress}
               accessibilityRole="button"
               accessibilityLabel="Sort books"
               style={({ pressed }) => [
                 styles.headerSwapButton,
+                {
+                  backgroundColor: theme.bg.surfaceElevated,
+                  borderColor: theme.bg.border,
+                },
                 pressed && styles.buttonPressed,
               ]}
             >
-              <Ionicons name="swap-vertical" size={17} color="#CAD2E0" />
+              <Ionicons name="swap-vertical" size={17} color={theme.text.secondary} />
             </Pressable>
             <Pressable
               onPress={handleImportPress}
@@ -186,14 +205,15 @@ export default function LibraryScreen() {
               accessibilityLabel="Import new book"
               style={({ pressed }) => [
                 styles.headerAddButton,
+                { backgroundColor: theme.accent.primary },
                 pressed && styles.buttonPressed,
                 isImporting && styles.buttonDisabled,
               ]}
             >
               {isImporting ? (
-                <ActivityIndicator size="small" color={Colors.midnight.darkest} />
+                <ActivityIndicator size="small" color={theme.text.inverse} />
               ) : (
-                <Ionicons name="add" size={20} color={Colors.midnight.darkest} />
+                <Ionicons name="add" size={20} color={theme.text.inverse} />
               )}
             </Pressable>
           </View>
@@ -201,12 +221,20 @@ export default function LibraryScreen() {
       />
 
       {/* Sticky Search & Filter Bar */}
-      <View style={styles.stickyHeaderContainer}>
+      <View
+        style={[
+          styles.stickyHeaderContainer,
+          {
+            backgroundColor: theme.bg.background,
+            borderBottomColor: theme.bg.borderSubtle,
+          },
+        ]}
+      >
         <View style={[styles.stickyHeaderContent, { paddingHorizontal: horizontalPadding }]}>
           <SearchInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search in library..."
+            placeholder="Search offline library..."
             style={styles.searchBar}
           />
 
@@ -219,21 +247,18 @@ export default function LibraryScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingHorizontal: horizontalPadding },
-        ]}
+        contentContainerStyle={[styles.scrollContent, { paddingHorizontal: horizontalPadding }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Loading State */}
         {isLoading && (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={Colors.gold.primary} />
-            <Text style={styles.loadingText}>Loading your library...</Text>
+            <ActivityIndicator size="large" color={theme.accent.primary} />
+            <Text style={[styles.loadingText, { color: theme.text.secondary }]}>
+              Loading your library...
+            </Text>
           </View>
         )}
 
-        {/* Case 1: Library is completely empty */}
         {!isLoading && books.length === 0 && (
           <>
             <Card variant="default" style={styles.emptyCard}>
@@ -242,50 +267,75 @@ export default function LibraryScreen() {
                   <Ionicons
                     name="library-outline"
                     size={34}
-                    color={Colors.gold.primary}
+                    color={theme.accent.primary}
                   />
                 }
                 title="Your Library is Empty"
-                description="Import PDF, EPUB, or TXT books from your phone or tablet to start building your personal digital library."
+                description="Import PDF, EPUB, or TXT books from your phone or tablet to start building your pure offline digital library."
                 actionTitle={isImporting ? 'Importing...' : '+ Import Book'}
                 onActionPress={handleImportPress}
               />
             </Card>
 
-            {/* Supported File Formats Guide */}
             <View style={styles.guideSection}>
-              <Text style={styles.guideTitle}>Supported File Formats</Text>
+              <Text style={[styles.guideTitle, { color: theme.text.primary }]}>
+                Supported File Formats
+              </Text>
 
               <View style={styles.formatGrid}>
-                <View style={styles.formatItem}>
-                  <View style={styles.formatBadge}>
-                    <Text style={styles.formatBadgeText}>PDF</Text>
+                {[
+                  {
+                    badge: 'PDF',
+                    label: 'Standard Documents',
+                    desc: 'High fidelity pages, diagrams, and textbook layouts.',
+                  },
+                  {
+                    badge: 'EPUB',
+                    label: 'Reflowable E-Books',
+                    desc: 'Dynamic font scaling, custom margins, and 5 app themes.',
+                  },
+                  {
+                    badge: 'TXT',
+                    label: 'Plain Text Files',
+                    desc: 'Lightweight, distraction-free offline reading.',
+                  },
+                ].map((f) => (
+                  <View
+                    key={f.badge}
+                    style={[
+                      styles.formatItem,
+                      {
+                        backgroundColor: theme.bg.surface,
+                        borderColor: theme.bg.border,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.formatBadge,
+                        {
+                          backgroundColor: theme.accent.glow,
+                          borderColor: theme.accent.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.formatBadgeText, { color: theme.accent.primary }]}>
+                        {f.badge}
+                      </Text>
+                    </View>
+                    <Text style={[styles.formatLabel, { color: theme.text.primary }]}>
+                      {f.label}
+                    </Text>
+                    <Text style={[styles.formatDesc, { color: theme.text.secondary }]}>
+                      {f.desc}
+                    </Text>
                   </View>
-                  <Text style={styles.formatLabel}>Standard Documents</Text>
-                  <Text style={styles.formatDesc}>High fidelity pages, diagrams, and textbook layouts.</Text>
-                </View>
-
-                <View style={styles.formatItem}>
-                  <View style={styles.formatBadge}>
-                    <Text style={styles.formatBadgeText}>EPUB</Text>
-                  </View>
-                  <Text style={styles.formatLabel}>Reflowable E-Books</Text>
-                  <Text style={styles.formatDesc}>Dynamic font scaling, custom margins, and warm themes.</Text>
-                </View>
-
-                <View style={styles.formatItem}>
-                  <View style={styles.formatBadge}>
-                    <Text style={styles.formatBadgeText}>TXT</Text>
-                  </View>
-                  <Text style={styles.formatLabel}>Plain Text Files</Text>
-                  <Text style={styles.formatDesc}>Lightweight, distraction-free reading without clutter.</Text>
-                </View>
+                ))}
               </View>
             </View>
           </>
         )}
 
-        {/* Case 2: Books exist, but filter or search returned 0 */}
         {!isLoading && books.length > 0 && displayedBooks.length === 0 && (
           <Card variant="default" style={styles.emptyCard}>
             <EmptyState
@@ -293,7 +343,7 @@ export default function LibraryScreen() {
                 <Ionicons
                   name="search-outline"
                   size={32}
-                  color={Colors.text.tertiary}
+                  color={theme.text.tertiary}
                 />
               }
               title="No Matching Books"
@@ -307,7 +357,6 @@ export default function LibraryScreen() {
           </Card>
         )}
 
-        {/* Case 3: Real Book Records Grid (3 Columns) */}
         {!isLoading && displayedBooks.length > 0 && (
           <View style={[styles.booksGrid, { gap: gridGap }]}>
             {displayedBooks.map((book) => (
@@ -329,11 +378,14 @@ export default function LibraryScreen() {
         )}
       </ScrollView>
 
-      {/* Book Action / Details Modal */}
       <BookActionModal
         visible={!!selectedBook}
         book={selectedBook}
         onClose={() => setSelectedBook(null)}
+        onShareStory={(book) => {
+          setStoryBook(book);
+          setIsStoryModalOpen(true);
+        }}
         onRemove={async (id, deleteFile) => {
           await removeBook(id, deleteFile);
           setSelectedBook(null);
@@ -341,9 +393,31 @@ export default function LibraryScreen() {
         onRename={async (id, newTitle) => {
           const success = await renameBook(id, newTitle);
           if (success) {
-            setSelectedBook((prev) => (prev && prev.id === id ? { ...prev, title: newTitle } : null));
+            setSelectedBook((prev) =>
+              prev && prev.id === id ? { ...prev, title: newTitle } : null
+            );
           }
           return success;
+        }}
+      />
+
+      <ReadingStoryModal
+        visible={isStoryModalOpen}
+        initialBook={storyBook}
+        initialQuote={storyQuote}
+        onClose={() => {
+          setIsStoryModalOpen(false);
+          setStoryQuote(null);
+        }}
+      />
+
+      <HighlightsNotebookModal
+        visible={isNotebookOpen}
+        onClose={() => setIsNotebookOpen(false)}
+        onShareQuote={(book, quote) => {
+          setStoryBook(book);
+          setStoryQuote(quote);
+          setIsStoryModalOpen(true);
         }}
       />
     </SafeAreaView>
@@ -353,13 +427,10 @@ export default function LibraryScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.midnight.background,
   },
   stickyHeaderContainer: {
-    backgroundColor: Colors.midnight.background,
     zIndex: 10,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.05)',
   },
   stickyHeaderContent: {
     paddingTop: Spacing.xxs,
@@ -377,9 +448,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#161922',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -387,7 +456,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: Colors.gold.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -408,8 +476,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   loadingText: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
   },
   emptyCard: {
     marginVertical: Spacing.md,
@@ -425,26 +492,21 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   guideTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
     marginBottom: Spacing.sm,
   },
   formatGrid: {
     gap: Spacing.sm,
   },
   formatItem: {
-    backgroundColor: Colors.midnight.surface,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
   },
   formatBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: BorderRadius.xs,
@@ -453,17 +515,14 @@ const styles = StyleSheet.create({
   formatBadgeText: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     letterSpacing: 0.5,
   },
   formatLabel: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
   },
   formatDesc: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
     marginTop: 2,
     lineHeight: 18,
   },

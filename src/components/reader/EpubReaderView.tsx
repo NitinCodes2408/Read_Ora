@@ -1,8 +1,8 @@
 import React, { useMemo, useRef, useEffect, useCallback } from 'react';
 import { View, StyleSheet, Platform, Linking } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Colors } from '@/constants/colors';
-import { UserPreferences, Chapter, ThemeMode, Annotation } from '@/types';
+import { getAppTheme } from '@/constants/themes';
+import { UserPreferences, Chapter, Annotation, HIGHLIGHT_COLORS } from '@/types';
 
 interface EpubReaderViewProps {
   bookId?: string;
@@ -41,28 +41,12 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
   const webViewRef = useRef<any>(null);
 
   const currentChapter = chapters[currentChapterIndex];
-  const themeMode: ThemeMode = preferences.themeMode;
-
-  const isMidnight = themeMode === 'midnight';
-  const isSepia = themeMode === 'sepia';
-
-  const bgColor = isMidnight
-    ? '#0B0E14'
-    : isSepia
-    ? '#EFE7D3'
-    : '#FAF6EE';
-
-  const textColor = isMidnight
-    ? '#F8FAFC'
-    : isSepia
-    ? '#2D2319'
-    : '#1C1917';
-
-  const accentColor = isMidnight
-    ? Colors.gold.primary
-    : isSepia
-    ? '#C59A3D'
-    : '#967838';
+  const activeReaderTheme = getAppTheme(preferences.themeMode);
+  const themeMode = preferences.themeMode;
+  const isMidnight = activeReaderTheme.isDark;
+  const bgColor = activeReaderTheme.reader.bg;
+  const textColor = activeReaderTheme.reader.text;
+  const accentColor = activeReaderTheme.reader.accent;
 
   const fontFamily =
     preferences.fontFamily === 'serif'
@@ -312,16 +296,16 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
       border: none;
       font-weight: 700;
     }
-    .readora-annotation {
+    .ereader-annotation {
       position: relative;
       cursor: pointer;
     }
-    .readora-highlight {
+    .ereader-highlight {
       border-radius: 2px;
       padding: 1px 1px;
       color: inherit;
     }
-    .readora-underline {
+    .ereader-underline {
       text-decoration: none;
       border-bottom-width: 2.5px;
       border-bottom-style: solid;
@@ -403,14 +387,13 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
   ${rawBody}
   ${chapterEndNav}
 
-  <div id="selection-toolbar">
-    <div class="swatch" style="background:#F5D061;" onclick="applyEpubAnnotation('highlight', '#F5D061')" title="Gold Highlight"></div>
-    <div class="swatch" style="background:#86EFAC;" onclick="applyEpubAnnotation('highlight', '#86EFAC')" title="Emerald Highlight"></div>
-    <div class="swatch" style="background:#93C5FD;" onclick="applyEpubAnnotation('highlight', '#93C5FD')" title="Sky Highlight"></div>
-    <div class="swatch" style="background:#F472B6;" onclick="applyEpubAnnotation('highlight', '#F472B6')" title="Rose Highlight"></div>
-    <div class="swatch" style="background:#C084FC;" onclick="applyEpubAnnotation('highlight', '#C084FC')" title="Purple Highlight"></div>
+  <div id="selection-toolbar" style="flex-wrap:wrap; max-width:calc(100vw - 24px); justify-content:center; border-radius:18px;">
+    ${HIGHLIGHT_COLORS.map(
+      (c) =>
+        `<div class="swatch" style="background:${c.hex};" onclick="applyEpubAnnotation('highlight', '${c.hex}')" title="${c.name} Highlight"></div>`
+    ).join('\n    ')}
     <div class="tool-sep"></div>
-    <button type="button" class="underline-btn" onclick="applyEpubAnnotation('underline', '#F5D061')">Underline</button>
+    <button type="button" class="underline-btn" onclick="applyEpubAnnotation('underline', '${HIGHLIGHT_COLORS[0].hex}')">Underline</button>
   </div>
 
   <div id="annotation-popup">
@@ -470,7 +453,7 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
     window.addEventListener('touchend', function(e) {
       if (isClick && e.changedTouches.length === 1) {
         const target = e.target;
-        if (target && (target.closest('button') || target.closest('a') || target.closest('#selection-toolbar') || target.closest('#annotation-popup') || target.closest('.readora-annotation'))) {
+        if (target && (target.closest('button') || target.closest('a') || target.closest('#selection-toolbar') || target.closest('#annotation-popup') || target.closest('.ereader-annotation'))) {
           return;
         }
         handleNavTap(e.changedTouches[0].clientX);
@@ -587,7 +570,7 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
     const bookId = "${bookId || ''}";
 
     function removeAnnotationWrappers() {
-      const existing = document.querySelectorAll('.readora-annotation');
+      const existing = document.querySelectorAll('.ereader-annotation');
       existing.forEach(function(el) {
         const parent = el.parentNode;
         if (!parent) return;
@@ -639,7 +622,7 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
               range.setEnd(node, idx + targetText.length);
 
               const wrapper = document.createElement(ann.type === 'underline' ? 'span' : 'mark');
-              wrapper.className = 'readora-annotation ' + (ann.type === 'underline' ? 'readora-underline' : 'readora-highlight');
+              wrapper.className = 'ereader-annotation ' + (ann.type === 'underline' ? 'ereader-underline' : 'ereader-highlight');
               wrapper.setAttribute('data-id', ann.id);
 
               if (ann.type === 'underline') {
@@ -761,7 +744,7 @@ export const EpubReaderView: React.FC<EpubReaderViewProps> = ({
 
       try {
         const wrapper = document.createElement(type === 'underline' ? 'span' : 'mark');
-        wrapper.className = 'readora-annotation ' + (type === 'underline' ? 'readora-underline' : 'readora-highlight');
+        wrapper.className = 'ereader-annotation ' + (type === 'underline' ? 'ereader-underline' : 'ereader-highlight');
         if (type === 'underline') {
           wrapper.style.borderBottomColor = color || '#F5D061';
         } else {

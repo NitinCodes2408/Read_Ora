@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { BorderRadius, Spacing } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 import { getReadingStats } from '@/services/libraryDatabaseService';
 import { ReadingSessionStats } from '@/types';
 import { Card } from '../common/Card';
 
 export const QuickStatsCard: React.FC = () => {
+  const { theme } = useAppTheme();
   const [stats, setStats] = useState<ReadingSessionStats | null>(null);
 
   useEffect(() => {
@@ -41,34 +42,58 @@ export const QuickStatsCard: React.FC = () => {
     <Card variant="goldAccent" style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.iconWithLabel}>
-          <View style={styles.fireIcon}>
-            <Ionicons name="flame" size={18} color={Colors.gold.primary} />
+          <View
+            style={[
+              styles.fireIcon,
+              {
+                backgroundColor: theme.accent.glow,
+                borderColor: theme.accent.border,
+              },
+            ]}
+          >
+            <Ionicons name="flame" size={18} color={theme.accent.primary} />
           </View>
           <View>
-            <Text style={styles.streakTitle}>Daily Reading Habit</Text>
-            <Text style={styles.streakSub}>Goal: 30 mins / day</Text>
+            <Text style={[styles.streakTitle, { color: theme.text.primary }]}>
+              Daily Reading Habit
+            </Text>
+            <Text style={[styles.streakSub, { color: theme.text.secondary }]}>
+              Goal: 30 mins / day
+            </Text>
           </View>
         </View>
 
         <View style={styles.streakBadge}>
-          <Text style={styles.streakCount}>{streakDays}</Text>
-          <Text style={styles.streakUnit}>Days</Text>
+          <Text style={[styles.streakCount, { color: theme.accent.primary }]}>
+            {streakDays}
+          </Text>
+          <Text style={[styles.streakUnit, { color: theme.text.tertiary }]}>Days</Text>
         </View>
       </View>
 
-      <View style={styles.daysRow}>
+      <View style={[styles.daysRow, { borderColor: theme.bg.border }]}>
         {weeklyActivity.map((item, index) => (
           <View key={index} style={styles.dayColumn}>
             <View
               style={[
                 styles.dayDot,
-                item.completed && styles.dayDotActive,
+                {
+                  backgroundColor: item.completed
+                    ? theme.accent.primary
+                    : theme.bg.surfaceHighlight,
+                  borderColor: item.completed
+                    ? theme.accent.border
+                    : theme.bg.border,
+                },
               ]}
             />
             <Text
               style={[
                 styles.dayLabel,
-                item.completed && styles.dayLabelActive,
+                {
+                  color: item.completed ? theme.accent.primary : theme.text.tertiary,
+                  fontWeight: item.completed ? FontWeight.bold : FontWeight.medium,
+                },
               ]}
             >
               {item.day.charAt(0)}
@@ -78,8 +103,8 @@ export const QuickStatsCard: React.FC = () => {
       </View>
 
       <View style={styles.progressFootnote}>
-        <Ionicons name="sparkles-outline" size={14} color={Colors.gold.primary} />
-        <Text style={styles.footnoteText}>
+        <Ionicons name="sparkles-outline" size={14} color={theme.accent.primary} />
+        <Text style={[styles.footnoteText, { color: theme.text.secondary }]}>
           {streakDays > 0
             ? `You're on a ${streakDays}-day reading streak! Keep reading today.`
             : 'Read 10 minutes today to ignite your reading streak!'}
@@ -109,20 +134,18 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   streakTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
+    lineHeight: 20,
   },
   streakSub: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
+    lineHeight: 18,
   },
   streakBadge: {
     alignItems: 'flex-end',
@@ -130,13 +153,11 @@ const styles = StyleSheet.create({
   streakCount: {
     fontSize: FontSize.xxl,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     lineHeight: 26,
   },
   streakUnit: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.medium,
-    color: Colors.text.tertiary,
     textTransform: 'uppercase',
   },
   daysRow: {
@@ -146,7 +167,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
   },
   dayColumn: {
     alignItems: 'center',
@@ -156,22 +176,10 @@ const styles = StyleSheet.create({
     width: 14,
     height: 14,
     borderRadius: 7,
-    backgroundColor: Colors.midnight.surfaceHighlight,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
-  },
-  dayDotActive: {
-    backgroundColor: Colors.gold.primary,
-    borderColor: Colors.gold.border,
   },
   dayLabel: {
     fontSize: FontSize.xxs,
-    fontWeight: FontWeight.medium,
-    color: Colors.text.tertiary,
-  },
-  dayLabelActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   progressFootnote: {
     flexDirection: 'row',
@@ -181,6 +189,6 @@ const styles = StyleSheet.create({
   },
   footnoteText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
+    flex: 1,
   },
 });

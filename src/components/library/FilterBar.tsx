@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing } from '@/constants/spacing';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export type FilterType = 'ALL' | 'PDF' | 'EPUB' | 'TXT';
 
@@ -17,6 +17,8 @@ export const FilterBar: React.FC<FilterBarProps> = ({
   onSelectFilter,
   onSortPress,
 }) => {
+  const { theme } = useAppTheme();
+
   const filters: { key: FilterType; label: string }[] = [
     { key: 'ALL', label: 'All' },
     { key: 'PDF', label: 'PDF' },
@@ -41,14 +43,22 @@ export const FilterBar: React.FC<FilterBarProps> = ({
               accessibilityLabel={`Filter by ${item.label}`}
               style={({ pressed }) => [
                 styles.pill,
-                isSelected ? styles.pillSelected : styles.pillUnselected,
+                isSelected
+                  ? { backgroundColor: theme.accent.primary }
+                  : {
+                      backgroundColor: theme.bg.surfaceElevated,
+                      borderWidth: 1,
+                      borderColor: theme.bg.border,
+                    },
                 pressed && styles.pillPressed,
               ]}
             >
               <Text
                 style={[
                   styles.pillText,
-                  isSelected ? styles.pillTextSelected : styles.pillTextUnselected,
+                  isSelected
+                    ? { color: theme.text.inverse, fontWeight: '700' }
+                    : { color: theme.text.secondary, fontWeight: '500' },
                 ]}
               >
                 {item.label}
@@ -65,10 +75,14 @@ export const FilterBar: React.FC<FilterBarProps> = ({
           accessibilityLabel="Sort books"
           style={({ pressed }) => [
             styles.sortButton,
+            {
+              backgroundColor: theme.bg.surfaceElevated,
+              borderColor: theme.bg.border,
+            },
             pressed && styles.sortButtonPressed,
           ]}
         >
-          <Ionicons name="filter-outline" size={17} color={Colors.text.secondary} />
+          <Ionicons name="filter-outline" size={17} color={theme.text.secondary} />
         </Pressable>
       )}
     </View>
@@ -94,35 +108,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillSelected: {
-    backgroundColor: Colors.gold.primary,
-  },
-  pillUnselected: {
-    backgroundColor: '#161922',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
-  },
   pillPressed: {
     opacity: 0.8,
   },
   pillText: {
     fontSize: 13,
   },
-  pillTextSelected: {
-    color: '#0D1017',
-    fontWeight: '700',
-  },
-  pillTextUnselected: {
-    color: '#8E95A5',
-    fontWeight: '500',
-  },
   sortButton: {
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#161922',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.07)',
     alignItems: 'center',
     justifyContent: 'center',
     marginLeft: 6,

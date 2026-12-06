@@ -8,9 +8,9 @@ import {
   ViewStyle,
   TextStyle,
 } from 'react-native';
-import { Colors } from '@/constants/colors';
 import { BorderRadius } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface BadgeProps {
   label: string;
@@ -31,26 +31,30 @@ export const Badge: React.FC<BadgeProps> = ({
   style,
   textStyle,
 }) => {
+  const { theme } = useAppTheme();
+
+  const variantBoxStyle: ViewStyle = selected
+    ? { backgroundColor: theme.accent.primary, borderColor: theme.accent.primary }
+    : variant === 'gold'
+    ? { backgroundColor: theme.accent.glow, borderColor: theme.accent.border }
+    : variant === 'outline'
+    ? { backgroundColor: 'transparent', borderColor: theme.bg.border }
+    : variant === 'neutral'
+    ? { backgroundColor: theme.bg.surfaceHighlight, borderColor: 'transparent' }
+    : { backgroundColor: theme.bg.surfaceElevated, borderColor: theme.bg.border };
+
+  const variantTxtStyle: TextStyle = selected
+    ? { color: theme.text.inverse, fontWeight: FontWeight.bold }
+    : variant === 'gold'
+    ? { color: theme.accent.primary, fontWeight: FontWeight.semiBold }
+    : variant === 'neutral'
+    ? { color: theme.text.tertiary }
+    : { color: theme.text.secondary };
+
   const content = (
-    <View
-      style={[
-        styles.base,
-        styles[variant],
-        selected && styles.selected,
-        style,
-      ]}
-    >
+    <View style={[styles.base, variantBoxStyle, style]}>
       {icon && <View style={styles.iconContainer}>{icon}</View>}
-      <Text
-        style={[
-          styles.text,
-          styles[`${variant}Text` as keyof typeof styles],
-          selected && styles.selectedText,
-          textStyle,
-        ]}
-      >
-        {label}
-      </Text>
+      <Text style={[styles.text, variantTxtStyle, textStyle]}>{label}</Text>
     </View>
   );
 
@@ -78,7 +82,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
-    borderColor: 'transparent',
   },
   iconContainer: {
     marginRight: 6,
@@ -86,52 +89,8 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8,
   },
-
-  // Variants
-  surface: {
-    backgroundColor: Colors.midnight.surfaceElevated,
-    borderColor: Colors.midnight.border,
-  },
-  gold: {
-    backgroundColor: Colors.gold.glow,
-    borderColor: Colors.gold.border,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderColor: Colors.midnight.border,
-  },
-  neutral: {
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    borderColor: 'transparent',
-  },
-
-  // Selected state
-  selected: {
-    backgroundColor: Colors.gold.primary,
-    borderColor: Colors.gold.primary,
-  },
-
-  // Text styles
   text: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.medium,
-    color: Colors.text.secondary,
-  },
-  surfaceText: {
-    color: Colors.text.secondary,
-  },
-  goldText: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.semiBold,
-  },
-  outlineText: {
-    color: Colors.text.secondary,
-  },
-  neutralText: {
-    color: Colors.text.tertiary,
-  },
-  selectedText: {
-    color: Colors.midnight.darkest,
-    fontWeight: FontWeight.bold,
   },
 });

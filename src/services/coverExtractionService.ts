@@ -39,35 +39,7 @@ async function ensureWebPdfJs(): Promise<any> {
     console.warn('[coverExtractionService] Failed to inject bundled local PDF.js:', err);
   }
 
-  return new Promise((resolve) => {
-    // Check if script is already injected
-    let script = document.querySelector('script[src*="pdf.min.js"]') as HTMLScriptElement;
-    if (!script) {
-      script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-      script.async = true;
-      document.head.appendChild(script);
-    }
-
-    const checkInterval = setInterval(() => {
-      if (win.pdfjsLib) {
-        clearInterval(checkInterval);
-        try {
-          win.pdfjsLib.GlobalWorkerOptions.workerSrc =
-            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        } catch {
-          // ignore
-        }
-        resolve(win.pdfjsLib);
-      }
-    }, 50);
-
-    // Timeout after 4 seconds
-    setTimeout(() => {
-      clearInterval(checkInterval);
-      resolve(win.pdfjsLib || null);
-    }, 4000);
-  });
+  return null;
 }
 
 /**

@@ -30,15 +30,22 @@ const HIGHLIGHT_COLORS = [
   { name: 'Sky', hex: '#93C5FD', darkHex: '#3B82F6' },
   { name: 'Rose', hex: '#F472B6', darkHex: '#EC4899' },
   { name: 'Purple', hex: '#C084FC', darkHex: '#A855F7' },
+  { name: 'Coral', hex: '#FB923C', darkHex: '#EA580C' },
+  { name: 'Teal', hex: '#5EEAD4', darkHex: '#0D9488' },
+  { name: 'Amber', hex: '#FCD34D', darkHex: '#D97706' },
+  { name: 'Crimson', hex: '#FCA5A5', darkHex: '#DC2626' },
+  { name: 'Mint', hex: '#A3E635', darkHex: '#65A30D' },
 ];
 
 test('1.1 Highlight Colors Palette integrity', () => {
-  assert.strictEqual(HIGHLIGHT_COLORS.length, 5);
+  const typesCode = fs.readFileSync(path.join(__dirname, '..', 'src', 'types', 'index.ts'), 'utf8');
+  assert.strictEqual(HIGHLIGHT_COLORS.length, 10);
   const names = HIGHLIGHT_COLORS.map(c => c.name);
-  assert.deepStrictEqual(names, ['Gold', 'Emerald', 'Sky', 'Rose', 'Purple']);
+  assert.deepStrictEqual(names, ['Gold', 'Emerald', 'Sky', 'Rose', 'Purple', 'Coral', 'Teal', 'Amber', 'Crimson', 'Mint']);
   HIGHLIGHT_COLORS.forEach(c => {
     assert.ok(c.hex.startsWith('#'));
     assert.ok(c.darkHex.startsWith('#'));
+    assert.ok(typesCode.includes(c.hex), `types/index.ts must store color ${c.name} (${c.hex})`);
   });
 });
 
@@ -128,7 +135,7 @@ test('3.2 Database Service CRUD APIs for Annotations', () => {
   assert.ok(code.includes('export async function addAnnotation'), 'Must export addAnnotation');
   assert.ok(code.includes('export async function deleteAnnotation'), 'Must export deleteAnnotation');
   assert.ok(code.includes('export async function updateAnnotationNote'), 'Must export updateAnnotationNote');
-  assert.ok(code.includes('@readora_annotations_v1'), 'Must include AsyncStorage resilient fallback key');
+  assert.ok(code.includes('@ereader_annotations_v1'), 'Must include AsyncStorage resilient fallback key');
 });
 
 // -------------------------------------------------------------------
@@ -142,6 +149,8 @@ test('4.1 Reader Screen [id].tsx wires annotations to state and all components',
   assert.ok(code.includes('getAnnotations(id)'), 'Must fetch annotations on load');
   assert.ok(code.includes('handleAddAnnotation'), 'Must define handleAddAnnotation');
   assert.ok(code.includes('handleDeleteAnnotation'), 'Must define handleDeleteAnnotation');
+  assert.ok(code.includes('handleUndoAnnotation'), 'Must define handleUndoAnnotation');
+  assert.ok(code.includes('handleRedoAnnotation'), 'Must define handleRedoAnnotation');
   assert.ok(code.includes('<TxtReaderView') && code.includes('annotations={annotations}'), 'TxtReaderView must receive annotations');
   assert.ok(code.includes('<EpubReaderView') && code.includes('annotations={annotations}'), 'EpubReaderView must receive annotations');
   assert.ok(code.includes('<PdfReaderView') && code.includes('annotations={annotations}'), 'PdfReaderView must receive annotations');

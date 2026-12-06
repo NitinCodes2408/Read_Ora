@@ -13,7 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
-import { UserPreferences, ThemeMode, Annotation } from '@/types';
+import { getAppTheme } from '@/constants/themes';
+import { UserPreferences, Annotation } from '@/types';
 import { AnnotationFloatingMenu } from '@/components/reader/AnnotationFloatingMenu';
 
 interface TxtReaderViewProps {
@@ -127,21 +128,11 @@ export const TxtReaderView: React.FC<TxtReaderViewProps> = ({
   } | null>(null);
   const [selectedAnnotation, setSelectedAnnotation] = useState<Annotation | null>(null);
 
-  const themeMode: ThemeMode = preferences.themeMode;
-  const isMidnight = themeMode === 'midnight';
-  const isSepia = themeMode === 'sepia';
-
-  const bgColor = isMidnight
-    ? Colors.midnight.background
-    : isSepia
-    ? '#EFE7D3'
-    : '#FAF6EE';
-
-  const textColor = isMidnight
-    ? Colors.text.primary
-    : isSepia
-    ? '#2D2319'
-    : Colors.ivory.text;
+  const themeMode = preferences.themeMode;
+  const activeReaderTheme = getAppTheme(themeMode);
+  const isMidnight = activeReaderTheme.isDark;
+  const bgColor = activeReaderTheme.reader.bg;
+  const textColor = activeReaderTheme.reader.text;
 
   const getFontFamily = () => {
     switch (preferences.fontFamily) {

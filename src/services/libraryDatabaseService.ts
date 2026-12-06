@@ -2,14 +2,14 @@ import * as SQLite from 'expo-sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Book, BookFormat, Bookmark, ReadingSessionStats, Annotation } from '@/types';
 
-const DATABASE_NAME = 'readora.db';
+const DATABASE_NAME = 'ereader.db';
 const CURRENT_SCHEMA_VERSION = 4;
 
 // Storage keys for AsyncStorage offline/web fallback
-const ASYNC_BOOKS_KEY = '@readora_books_v1';
-const ASYNC_BOOKMARKS_KEY = '@readora_bookmarks_v1';
-const ASYNC_SESSIONS_KEY = '@readora_sessions_v1';
-const ASYNC_ANNOTATIONS_KEY = '@readora_annotations_v1';
+const ASYNC_BOOKS_KEY = '@ereader_books_v1';
+const ASYNC_BOOKMARKS_KEY = '@ereader_bookmarks_v1';
+const ASYNC_SESSIONS_KEY = '@ereader_sessions_v1';
+const ASYNC_ANNOTATIONS_KEY = '@ereader_annotations_v1';
 
 let dbInstance: SQLite.SQLiteDatabase | null = null;
 let dbInitPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -840,6 +840,20 @@ function mapRowToAnnotation(row: any): Annotation {
     locationJson: row.locationJson,
     createdAt: row.createdAt,
   };
+}
+
+export async function getAllAnnotations(): Promise<Annotation[]> {
+  try {
+    const db = await getDatabase();
+    const rows = await db.getAllAsync<any>(
+      'SELECT * FROM annotations ORDER BY createdAt DESC;'
+    );
+    return rows.map(mapRowToAnnotation);
+  } catch (err) {
+    console.warn('[libraryDatabaseService] SQLite getAllAnnotations fallback to AsyncStorage:', err);
+  }
+
+  return getStoredAnnotationsFromAsync();
 }
 
 export async function getAnnotations(bookId: string): Promise<Annotation[]> {

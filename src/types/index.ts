@@ -68,59 +68,11 @@ export interface ReadingSessionStats {
   };
 }
 
-export interface DiscoverBookCategory {
-  id: string;
-  name: string;
-  iconName: string;
-  description: string;
-}
+export type ThemeMode = 'midnight' | 'obsidian' | 'forest' | 'sepia' | 'ivory';
 
-export type BookAvailabilityTier =
-  | 'free_full'
-  | 'preview'
-  | 'borrow'
-  | 'commercial'
-  | 'metadata_only';
+export type StoryCardThemeId = 'midnight' | 'forest' | 'crimson' | 'sepia' | 'ivory';
 
-export interface BookAvailability {
-  tier: BookAvailabilityTier;
-  label: string;
-  badgeColor: string;
-  badgeBg: string;
-  canAddToLibrary: boolean;
-  canReadInApp: boolean;
-  previewUrl?: string;
-  borrowUrl?: string;
-  infoUrl?: string;
-  description: string;
-}
-
-export interface CuratedBook {
-  id: string;
-  gutenbergId?: number;
-  openLibraryKey?: string;
-  googleBooksId?: string;
-  isbn?: string;
-  title: string;
-  author: string;
-  category: 'Classics' | 'Philosophy' | 'Science' | 'Fiction' | 'History' | 'Poetry';
-  description: string;
-  format: BookFormat;
-  coverUrl: string;
-  downloadUrl: string;
-  fallbackTextUrl?: string;
-  fileSizeBytes: number;
-  publishedYear: string;
-  estimatedPages: number;
-  publisher?: string;
-  language?: string;
-  badge?: string;
-  provider?: 'gutenberg' | 'openlibrary' | 'googlebooks' | 'curated';
-  availability?: BookAvailability;
-  collection?: string;
-}
-
-export type ThemeMode = 'midnight' | 'sepia' | 'ivory';
+export type ReadingStatusTag = 'reading' | 'finished' | 'streak' | 'quote';
 
 export interface UserPreferences {
   themeMode: ThemeMode;
@@ -128,6 +80,9 @@ export interface UserPreferences {
   fontFamily: 'serif' | 'sans' | 'default' | 'mono';
   lineSpacing: 'compact' | 'normal' | 'relaxed' | 'loose';
   readingMode: ReadingMode;
+  focusModeEnabled?: boolean;
+  dndShieldEnabled?: boolean;
+  lastHighlightColor?: string;
 }
 
 // ==========================================
@@ -189,6 +144,11 @@ export const HIGHLIGHT_COLORS = [
   { name: 'Sky', hex: '#93C5FD', darkHex: '#3B82F6' },
   { name: 'Rose', hex: '#F472B6', darkHex: '#EC4899' },
   { name: 'Purple', hex: '#C084FC', darkHex: '#A855F7' },
+  { name: 'Coral', hex: '#FB923C', darkHex: '#EA580C' },
+  { name: 'Teal', hex: '#5EEAD4', darkHex: '#0D9488' },
+  { name: 'Amber', hex: '#FCD34D', darkHex: '#D97706' },
+  { name: 'Crimson', hex: '#FCA5A5', darkHex: '#DC2626' },
+  { name: 'Mint', hex: '#A3E635', darkHex: '#65A30D' },
 ];
 
 export interface Annotation {

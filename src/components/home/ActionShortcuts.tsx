@@ -2,79 +2,138 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { BorderRadius, Spacing } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface ActionShortcutsProps {
-  onImportPress: () => void;
+  onImportPress?: () => void;
+  onShareStoryPress: () => void;
+  onOpenNotebookPress?: () => void;
   bookCount?: number;
 }
 
 export const ActionShortcuts: React.FC<ActionShortcutsProps> = ({
-  onImportPress,
+  onShareStoryPress,
+  onOpenNotebookPress,
   bookCount = 0,
 }) => {
   const router = useRouter();
+  const { theme } = useAppTheme();
 
   const countLabel = bookCount === 1 ? '1 Book' : `${bookCount} Books`;
 
   return (
-    <View style={styles.container}>
+    <View style={styles.outerWrap}>
+      <View style={styles.container}>
       <Pressable
         onPress={() => router.push('/(tabs)/library')}
         accessibilityRole="button"
         accessibilityLabel="Go to My Library"
         style={({ pressed }) => [
           styles.shortcutCard,
+          {
+            backgroundColor: theme.bg.surface,
+            borderColor: theme.bg.border,
+          },
           pressed && styles.pressed,
         ]}
       >
-        <View style={styles.iconBox}>
-          <Ionicons name="library-outline" size={20} color={Colors.gold.primary} />
+        <View style={[styles.iconBox, { backgroundColor: theme.accent.glow }]}>
+          <Ionicons name="library-outline" size={20} color={theme.accent.primary} />
         </View>
         <View style={styles.textWrap}>
-          <Text style={styles.shortcutTitle}>My Library</Text>
-          <Text style={styles.shortcutSub}>{countLabel}</Text>
+          <Text style={[styles.shortcutTitle, { color: theme.text.primary }]}>
+            My Library
+          </Text>
+          <Text style={[styles.shortcutSub, { color: theme.text.secondary }]}>
+            {countLabel}
+          </Text>
         </View>
-        <Ionicons name="chevron-forward" size={16} color={Colors.text.tertiary} />
+        <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
       </Pressable>
 
       <Pressable
-        onPress={() => router.push('/(tabs)/discover')}
+        onPress={onShareStoryPress}
         accessibilityRole="button"
-        accessibilityLabel="Discover Books"
+        accessibilityLabel="Upload Reading Story"
         style={({ pressed }) => [
           styles.shortcutCard,
+          {
+            backgroundColor: theme.bg.surface,
+            borderColor: theme.accent.border,
+          },
           pressed && styles.pressed,
         ]}
       >
-        <View style={styles.iconBox}>
-          <Ionicons name="compass-outline" size={20} color={Colors.gold.primary} />
+        <View style={[styles.iconBox, { backgroundColor: theme.accent.glow }]}>
+          <Ionicons name="sparkles-outline" size={20} color={theme.accent.primary} />
         </View>
         <View style={styles.textWrap}>
-          <Text style={styles.shortcutTitle}>Discover</Text>
-          <Text style={styles.shortcutSub}>Free Classics</Text>
+          <Text style={[styles.shortcutTitle, { color: theme.text.primary }]}>
+            Post Story
+          </Text>
+          <Text style={[styles.shortcutSub, { color: theme.text.secondary }]}>
+            Share Status
+          </Text>
         </View>
-        <Ionicons name="chevron-forward" size={16} color={Colors.text.tertiary} />
+        <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
       </Pressable>
+    </View>
+
+      {onOpenNotebookPress ? (
+        <Pressable
+          onPress={onOpenNotebookPress}
+          accessibilityRole="button"
+          accessibilityLabel="Open Highlights and Notes Notebook"
+          style={({ pressed }) => [
+            styles.notebookBanner,
+            {
+              backgroundColor: theme.bg.surface,
+              borderColor: theme.bg.border,
+            },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={[styles.iconBox, { backgroundColor: theme.accent.glow }]}>
+            <Ionicons name="journal-outline" size={20} color={theme.accent.primary} />
+          </View>
+          <View style={styles.textWrap}>
+            <Text style={[styles.shortcutTitle, { color: theme.text.primary }]}>
+              Highlights & Notes Notebook
+            </Text>
+            <Text style={[styles.shortcutSub, { color: theme.text.secondary }]}>
+              Browse all saved quotes, add notes & share
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
+  outerWrap: {
+    marginBottom: Spacing.lg,
+    gap: Spacing.sm,
+  },
   container: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    marginBottom: Spacing.lg,
+  },
+  notebookBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.md,
   },
   shortcutCard: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.midnight.surface,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
   },
@@ -86,7 +145,6 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.gold.glow,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -97,11 +155,9 @@ const styles = StyleSheet.create({
   shortcutTitle: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
   },
   shortcutSub: {
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     marginTop: 2,
   },
 });

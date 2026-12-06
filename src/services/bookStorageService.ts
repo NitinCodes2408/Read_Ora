@@ -9,11 +9,11 @@ export interface StoredBookFile {
   fileSizeBytes: number;
 }
 
-const BOOKS_SUBDIRECTORY = 'books/';
+const BOOKS_SUBDIRECTORY = 'ereader_books/';
 
 // --- In-Memory Cache & IndexedDB for Persistent Web Storage ---
 const memoryBlobCache = new Map<string, Blob>();
-const IDB_NAME = 'ReadOra_Storage_v1';
+const IDB_NAME = 'eReader_Storage_v1';
 const IDB_STORE = 'books';
 
 function openIndexedDB(): Promise<IDBDatabase> {
@@ -139,76 +139,22 @@ export function extractBookIdFromUri(fileUri: string): string | null {
 export async function getWebFileBlob(fileUri: string, bookId?: string): Promise<Blob | null> {
   const resolvedBookId = bookId || extractBookIdFromUri(fileUri);
 
-  // Check if this book corresponds to a curated classic
-  const classicMatch = resolvedBookId
-    ? resolvedBookId.match(/curated_\d+_(.*)$/) || resolvedBookId.match(/^(curated_.*)$/)
-    : fileUri.match(/(curated_[a-z0-9_]+)/i);
-  const classicId = classicMatch
-    ? (classicMatch[1].startsWith('curated_') ? classicMatch[1] : `curated_${classicMatch[1]}`)
-    : null;
-
-  // 1. If it's a curated classic, check if memory cache has a stale tiny dummy (< 5000 bytes)
+  // 1. Check memory cache
   if (resolvedBookId && memoryBlobCache.has(resolvedBookId)) {
-    const memBlob = memoryBlobCache.get(resolvedBookId)!;
-    // If it's a full-size book (> 5000 bytes) or not a curated classic, use memory cache
-    if (memBlob.size >= 5000 || !classicId) {
-      return memBlob;
-    }
+    return memoryBlobCache.get(resolvedBookId)!;
   }
 
   // 2. Query persistent browser IndexedDB
   if (resolvedBookId) {
-    let storedBlob = await getWebBookBlob(resolvedBookId);
-
-    // Auto-upgrade: if storedBlob is small (< 5000 bytes) or missing, and corresponds to a curated classic,
-    // upgrade it automatically with the full-text EPUB from /books/
-    if (classicId && (!storedBlob || storedBlob.size < 5000)) {
-      try {
-        const fullResp = await fetch(`/books/${classicId}.epub`);
-        if (fullResp.ok) {
-          const fullBlob = await fullResp.blob();
-          if (fullBlob.size > 2000) {
-            storedBlob = fullBlob;
-            await saveWebBookFile(resolvedBookId, fullBlob);
-          }
-        }
-      } catch {
-        // Upgrade fallback
-      }
-    }
-
-    if (storedBlob && (storedBlob.size >= 5000 || !classicId)) {
+    const storedBlob = await getWebBookBlob(resolvedBookId);
+    if (storedBlob && storedBlob.size > 0) {
       memoryBlobCache.set(resolvedBookId, storedBlob);
       return storedBlob;
     }
   }
 
-  // 2.5 Direct fetch from /books/ if it's a curated classic
-  if (classicId) {
-    try {
-      const fullResp = await fetch(`/books/${classicId}.epub`);
-      if (fullResp.ok) {
-        const fullBlob = await fullResp.blob();
-        if (fullBlob.size > 2000) {
-          if (resolvedBookId) {
-            await saveWebBookFile(resolvedBookId, fullBlob);
-          }
-          memoryBlobCache.set(resolvedBookId || classicId, fullBlob);
-          return fullBlob;
-        }
-      }
-    } catch {
-      // Fallback
-    }
-  }
-
-  // 3. If it's a live blob:, data:, or http(s) URL, try fetching it
-  if (
-    fileUri.startsWith('blob:') ||
-    fileUri.startsWith('data:') ||
-    fileUri.startsWith('http://') ||
-    fileUri.startsWith('https://')
-  ) {
+  // 3. If it's a local browser blob: or data: URL, read it locally
+  if (fileUri.startsWith('blob:') || fileUri.startsWith('data:')) {
     try {
       const resp = await fetch(fileUri);
       if (resp.ok) {
@@ -447,7 +393,7 @@ export async function verifyBookFileExists(fileUri: string, bookId?: string): Pr
         const blob = await getWebBookBlob(resolvedBookId);
         if (blob !== null && blob.size > 0) return true;
       }
-      if (fileUri.startsWith('blob:') || fileUri.startsWith('http://') || fileUri.startsWith('https://')) {
+      if (fileUri.startsWith('blob:') || fileUri.startsWith('data:')) {
         try {
           const resp = await fetch(fileUri);
           return resp.ok;

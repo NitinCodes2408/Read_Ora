@@ -10,17 +10,21 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
 import { Header } from '@/components/common/Header';
 import { Card } from '@/components/common/Card';
 import { EmptyState } from '@/components/common/EmptyState';
+import { Button } from '@/components/common/Button';
+import { ReadingStoryModal } from '@/components/story/ReadingStoryModal';
 import { ReadingSessionStats } from '@/types';
 import { getReadingStats } from '@/services/libraryDatabaseService';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export default function InsightsScreen() {
   const router = useRouter();
+  const { theme } = useAppTheme();
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
   const [stats, setStats] = useState<ReadingSessionStats>({
     readingStreakDays: 0,
     totalReadingMinutes: 0,
@@ -56,10 +60,13 @@ export default function InsightsScreen() {
   const completedDaysCount = stats.weeklyActivity.filter((d) => d.completed).length;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.bg.background }]}
+      edges={['top', 'left', 'right']}
+    >
       <Header
         title="Reading Insights"
-        subtitle="Habit tracking & reading analytics"
+        subtitle="Offline habit tracking & analytics"
       />
 
       <ScrollView
@@ -68,39 +75,107 @@ export default function InsightsScreen() {
       >
         {/* Metric Cards Grid */}
         <View style={styles.metricsGrid}>
-          {/* Card 1: Streak */}
           <Card variant="goldAccent" style={styles.metricCard}>
-            <View style={styles.metricIconBox}>
-              <Ionicons name="flame" size={20} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.metricIconBox,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="flame" size={20} color={theme.accent.primary} />
             </View>
-            <Text style={styles.metricValue}>{stats.readingStreakDays}</Text>
-            <Text style={styles.metricLabel}>Day Streak</Text>
+            <Text style={[styles.metricValue, { color: theme.text.primary }]}>
+              {stats.readingStreakDays}
+            </Text>
+            <Text style={[styles.metricLabel, { color: theme.text.tertiary }]}>
+              Day Streak
+            </Text>
           </Card>
 
-          {/* Card 2: Total Time */}
           <Card variant="default" style={styles.metricCard}>
-            <View style={styles.metricIconBox}>
-              <Ionicons name="time-outline" size={20} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.metricIconBox,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="time-outline" size={20} color={theme.accent.primary} />
             </View>
-            <Text style={styles.metricValue}>{timeDisplay}</Text>
-            <Text style={styles.metricLabel}>Total Read Time</Text>
+            <Text style={[styles.metricValue, { color: theme.text.primary }]}>
+              {timeDisplay}
+            </Text>
+            <Text style={[styles.metricLabel, { color: theme.text.tertiary }]}>
+              Total Read Time
+            </Text>
           </Card>
 
-          {/* Card 3: Books Completed */}
           <Card variant="default" style={styles.metricCard}>
-            <View style={styles.metricIconBox}>
-              <Ionicons name="checkmark-done" size={20} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.metricIconBox,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="checkmark-done" size={20} color={theme.accent.primary} />
             </View>
-            <Text style={styles.metricValue}>{stats.booksCompletedCount}</Text>
-            <Text style={styles.metricLabel}>Books Completed</Text>
+            <Text style={[styles.metricValue, { color: theme.text.primary }]}>
+              {stats.booksCompletedCount}
+            </Text>
+            <Text style={[styles.metricLabel, { color: theme.text.tertiary }]}>
+              Books Completed
+            </Text>
           </Card>
         </View>
+
+        {/* Share Reading Status to Story Banner */}
+        <Card variant="goldAccent" style={styles.storyBannerCard}>
+          <View style={styles.storyBannerRow}>
+            <View
+              style={[
+                styles.storyIconCircle,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="sparkles" size={20} color={theme.accent.primary} />
+            </View>
+            <View style={styles.storyBannerText}>
+              <Text style={[styles.storyBannerTitle, { color: theme.text.primary }]}>
+                Share Reading Status Story
+              </Text>
+              <Text style={[styles.storyBannerSub, { color: theme.text.secondary }]}>
+                Generate a story card of your current book, quote, or streak to post on WhatsApp Status & Instagram Story.
+              </Text>
+            </View>
+          </View>
+          <Button
+            title="Create & Upload Story Card"
+            onPress={() => setIsStoryModalOpen(true)}
+            variant="primary"
+            size="md"
+            icon={<Ionicons name="share-social" size={17} color={theme.text.inverse} />}
+            style={styles.storyBtn}
+          />
+        </Card>
 
         {/* Weekly Habit Tracker */}
         <Card variant="default" style={styles.habitCard}>
           <View style={styles.habitHeader}>
-            <Text style={styles.habitTitle}>This Week&apos;s Activity</Text>
-            <Text style={styles.habitSubtitle}>
+            <Text style={[styles.habitTitle, { color: theme.text.primary }]}>
+              This Week&apos;s Activity
+            </Text>
+            <Text style={[styles.habitSubtitle, { color: theme.text.secondary }]}>
               {completedDaysCount} of 7 days completed
             </Text>
           </View>
@@ -111,17 +186,25 @@ export default function InsightsScreen() {
                 <View
                   style={[
                     styles.dayRing,
-                    item.completed && styles.dayRingActive,
+                    {
+                      borderColor: item.completed ? theme.accent.primary : theme.bg.border,
+                      backgroundColor: item.completed
+                        ? theme.accent.glow
+                        : theme.bg.surfaceElevated,
+                    },
                   ]}
                 >
                   {item.completed && (
-                    <Ionicons name="checkmark" size={14} color={Colors.gold.primary} />
+                    <Ionicons name="checkmark" size={14} color={theme.accent.primary} />
                   )}
                 </View>
                 <Text
                   style={[
                     styles.dayText,
-                    item.completed && styles.dayTextActive,
+                    {
+                      color: item.completed ? theme.accent.primary : theme.text.tertiary,
+                      fontWeight: item.completed ? FontWeight.bold : FontWeight.medium,
+                    },
                   ]}
                 >
                   {item.day}
@@ -131,11 +214,19 @@ export default function InsightsScreen() {
           </View>
         </Card>
 
-        {/* Active Reading Progress Card or Empty State */}
+        {/* Active Reading Progress Card */}
         {stats.currentBook ? (
           <Card variant="goldAccent" style={styles.activeBookCard}>
             <View style={styles.activeBookHeader}>
-              <View style={styles.activeBookIcon}>
+              <View
+                style={[
+                  styles.activeBookIcon,
+                  {
+                    backgroundColor: theme.accent.glow,
+                    borderColor: theme.accent.border,
+                  },
+                ]}
+              >
                 {stats.currentBook.coverUri ? (
                   <Image
                     source={{ uri: stats.currentBook.coverUri }}
@@ -143,12 +234,17 @@ export default function InsightsScreen() {
                     resizeMode="cover"
                   />
                 ) : (
-                  <Ionicons name="book" size={20} color={Colors.gold.primary} />
+                  <Ionicons name="book" size={20} color={theme.accent.primary} />
                 )}
               </View>
               <View style={styles.activeBookText}>
-                <Text style={styles.activeBookLabel}>RECENTLY READ</Text>
-                <Text style={styles.activeBookTitle} numberOfLines={1}>
+                <Text style={[styles.activeBookLabel, { color: theme.accent.primary }]}>
+                  RECENTLY READ
+                </Text>
+                <Text
+                  style={[styles.activeBookTitle, { color: theme.text.primary }]}
+                  numberOfLines={1}
+                >
                   {stats.currentBook.title}
                 </Text>
               </View>
@@ -159,23 +255,35 @@ export default function InsightsScreen() {
                     params: { id: stats.currentBook!.id },
                   })
                 }
-                style={styles.resumeBtn}
+                style={[styles.resumeBtn, { backgroundColor: theme.accent.primary }]}
               >
-                <Text style={styles.resumeBtnText}>Resume</Text>
+                <Text style={[styles.resumeBtnText, { color: theme.text.inverse }]}>
+                  Resume
+                </Text>
               </Pressable>
             </View>
 
-            {/* Progress Bar */}
             <View style={styles.activeBookProgressRow}>
-              <View style={styles.activeBookTrack}>
+              <View
+                style={[
+                  styles.activeBookTrack,
+                  { backgroundColor: theme.bg.surfaceElevated },
+                ]}
+              >
                 <View
                   style={[
                     styles.activeBookFill,
-                    { width: `${Math.min(100, Math.max(5, stats.currentBook.progressPercent))}%` },
+                    {
+                      backgroundColor: theme.accent.primary,
+                      width: `${Math.min(
+                        100,
+                        Math.max(5, stats.currentBook.progressPercent)
+                      )}%`,
+                    },
                   ]}
                 />
               </View>
-              <Text style={styles.activeBookPercent}>
+              <Text style={[styles.activeBookPercent, { color: theme.accent.primary }]}>
                 {stats.currentBook.progressPercent}%
               </Text>
             </View>
@@ -187,7 +295,7 @@ export default function InsightsScreen() {
                 <Ionicons
                   name="analytics-outline"
                   size={34}
-                  color={Colors.gold.primary}
+                  color={theme.accent.primary}
                 />
               }
               title="No Reading Activity Yet"
@@ -197,13 +305,26 @@ export default function InsightsScreen() {
         )}
 
         {/* Privacy Note */}
-        <View style={styles.privacyNote}>
-          <Ionicons name="lock-closed-outline" size={14} color={Colors.text.tertiary} />
-          <Text style={styles.privacyText}>
+        <View
+          style={[
+            styles.privacyNote,
+            {
+              backgroundColor: theme.bg.surface,
+              borderColor: theme.bg.border,
+            },
+          ]}
+        >
+          <Ionicons name="lock-closed-outline" size={14} color={theme.text.tertiary} />
+          <Text style={[styles.privacyText, { color: theme.text.tertiary }]}>
             All reading analytics and metrics are processed 100% locally on your device. Never transmitted or sold.
           </Text>
         </View>
       </ScrollView>
+
+      <ReadingStoryModal
+        visible={isStoryModalOpen}
+        onClose={() => setIsStoryModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -211,7 +332,6 @@ export default function InsightsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.midnight.background,
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
@@ -232,9 +352,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
@@ -242,13 +360,44 @@ const styles = StyleSheet.create({
   metricValue: {
     fontSize: FontSize.lg,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   metricLabel: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 2,
     textAlign: 'center',
+  },
+  storyBannerCard: {
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  storyBannerRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+  },
+  storyIconCircle: {
+    width: 40,
+    height: 40,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyBannerText: {
+    flex: 1,
+  },
+  storyBannerTitle: {
+    fontSize: FontSize.md,
+    fontWeight: FontWeight.semiBold,
+  },
+  storyBannerSub: {
+    fontSize: FontSize.xs,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  storyBtn: {
+    width: '100%',
   },
   habitCard: {
     marginBottom: Spacing.md,
@@ -261,13 +410,11 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   habitTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
   },
   habitSubtitle: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
   },
   weekRow: {
     flexDirection: 'row',
@@ -283,23 +430,11 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: Colors.midnight.border,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dayRingActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
-  },
   dayText: {
     fontSize: FontSize.xxs,
-    fontWeight: FontWeight.medium,
-    color: Colors.text.tertiary,
-  },
-  dayTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   activeBookCard: {
     padding: Spacing.md,
@@ -314,9 +449,7 @@ const styles = StyleSheet.create({
     width: 38,
     height: 48,
     borderRadius: BorderRadius.xs,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -332,25 +465,21 @@ const styles = StyleSheet.create({
   activeBookLabel: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     letterSpacing: 0.5,
   },
   activeBookTitle: {
-    ...Typography.headline,
     fontSize: FontSize.sm,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
     marginTop: 2,
   },
   resumeBtn: {
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.gold.primary,
   },
   resumeBtnText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.midnight.darkest,
   },
   activeBookProgressRow: {
     flexDirection: 'row',
@@ -361,18 +490,15 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: Colors.midnight.surfaceElevated,
     overflow: 'hidden',
   },
   activeBookFill: {
     height: '100%',
-    backgroundColor: Colors.gold.primary,
     borderRadius: 3,
   },
   activeBookPercent: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   emptyCard: {
     padding: Spacing.none,
@@ -382,16 +508,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    backgroundColor: Colors.midnight.surface,
     padding: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
   },
   privacyText: {
     flex: 1,
     fontSize: FontSize.xs,
-    color: Colors.text.tertiary,
     lineHeight: 18,
   },
 });

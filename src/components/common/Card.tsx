@@ -6,8 +6,8 @@ import {
   ViewStyle,
   Pressable,
 } from 'react-native';
-import { Colors } from '@/constants/colors';
 import { BorderRadius, Shadows, Spacing } from '@/constants/spacing';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface CardProps {
   children: React.ReactNode;
@@ -24,9 +24,20 @@ export const Card: React.FC<CardProps> = ({
   onPress,
   accessibilityLabel,
 }) => {
+  const { theme } = useAppTheme();
+
+  const variantStyle: ViewStyle =
+    variant === 'elevated'
+      ? { backgroundColor: theme.bg.surfaceElevated, borderColor: theme.bg.border }
+      : variant === 'goldAccent'
+      ? { backgroundColor: theme.bg.surface, borderColor: theme.accent.border }
+      : variant === 'outline'
+      ? { backgroundColor: 'transparent', borderColor: theme.bg.border }
+      : { backgroundColor: theme.bg.surface, borderColor: theme.bg.border };
+
   const cardStyles = [
     styles.base,
-    styles[variant],
+    variantStyle,
     variant === 'elevated' && Shadows.card,
     style,
   ];
@@ -52,27 +63,9 @@ export const Card: React.FC<CardProps> = ({
 
 const styles = StyleSheet.create({
   base: {
-    backgroundColor: Colors.midnight.surface,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
-  },
-  default: {
-    backgroundColor: Colors.midnight.surface,
-    borderColor: Colors.midnight.border,
-  },
-  elevated: {
-    backgroundColor: Colors.midnight.surfaceElevated,
-    borderColor: Colors.midnight.border,
-  },
-  goldAccent: {
-    backgroundColor: Colors.midnight.surface,
-    borderColor: Colors.gold.border,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderColor: Colors.midnight.border,
   },
   pressed: {
     opacity: 0.9,

@@ -1,9 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 import { HIGHLIGHT_COLORS } from '@/types';
 
 interface AnnotationFloatingMenuProps {
@@ -21,22 +21,31 @@ export const AnnotationFloatingMenu: React.FC<AnnotationFloatingMenuProps> = ({
   onApplyUnderline,
   onDismiss,
 }) => {
+  const { theme } = useAppTheme();
+
   if (!visible || !selectedText.trim()) return null;
 
   return (
     <View style={styles.container}>
-      <View style={styles.card}>
-        <View style={styles.titleRow}>
-          <Text style={styles.snippetText} numberOfLines={1}>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: theme.bg.surface,
+            borderColor: theme.accent.border,
+          },
+        ]}
+      >
+        <View style={[styles.titleRow, { borderBottomColor: theme.bg.border }]}>
+          <Text style={[styles.snippetText, { color: theme.text.secondary }]} numberOfLines={1}>
             {`"${selectedText.trim()}"`}
           </Text>
           <Pressable onPress={onDismiss} hitSlop={8} style={styles.closeBtn}>
-            <Ionicons name="close" size={16} color={Colors.text.secondary} />
+            <Ionicons name="close" size={16} color={theme.text.secondary} />
           </Pressable>
         </View>
 
         <View style={styles.actionsRow}>
-          {/* Highlight Color Swatches */}
           <View style={styles.colorsRow}>
             {HIGHLIGHT_COLORS.map((c) => (
               <Pressable
@@ -48,16 +57,17 @@ export const AnnotationFloatingMenu: React.FC<AnnotationFloatingMenuProps> = ({
             ))}
           </View>
 
-          <View style={styles.separator} />
+          <View style={[styles.separator, { backgroundColor: theme.bg.border }]} />
 
-          {/* Underline Action */}
           <Pressable
-            style={styles.actionBtn}
+            style={[styles.actionBtn, { backgroundColor: theme.accent.glow }]}
             onPress={() => onApplyUnderline('#F5D061')}
             accessibilityLabel="Underline selected text"
           >
-            <Ionicons name="remove-outline" size={18} color={Colors.gold.primary} />
-            <Text style={styles.actionBtnText}>Underline</Text>
+            <Ionicons name="remove-outline" size={18} color={theme.accent.primary} />
+            <Text style={[styles.actionBtnText, { color: theme.accent.primary }]}>
+              Underline
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -77,12 +87,10 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
-    backgroundColor: '#121620',
     borderRadius: BorderRadius.lg,
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
     borderWidth: 1,
-    borderColor: 'rgba(229, 186, 88, 0.35)',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.45,
@@ -96,12 +104,10 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.xs,
     paddingBottom: 4,
     borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255, 255, 255, 0.08)',
   },
   snippetText: {
     flex: 1,
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     fontStyle: 'italic',
     marginRight: Spacing.xs,
   },
@@ -115,7 +121,9 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   colorsRow: {
+    flex: 1,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
   },
@@ -129,7 +137,6 @@ const styles = StyleSheet.create({
   separator: {
     width: 1,
     height: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
     marginHorizontal: Spacing.xs,
   },
   actionBtn: {
@@ -139,11 +146,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
     borderRadius: BorderRadius.sm,
-    backgroundColor: 'rgba(229, 186, 88, 0.12)',
   },
   actionBtnText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semiBold,
-    color: Colors.gold.primary,
   },
 });

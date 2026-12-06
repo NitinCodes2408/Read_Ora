@@ -3,10 +3,10 @@ import { View, Text, StyleSheet, Pressable, Image } from 'react-native';
 import { Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Book } from '@/types';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
 import { formatFileSize, formatDate } from '@/utils/fileUtils';
+import { useAppTheme } from '@/context/ThemeContext';
 import { Card } from '../common/Card';
 
 interface BookCardProps {
@@ -20,6 +20,8 @@ export const BookCard: React.FC<BookCardProps> = ({
   onPress,
   onOptionsPress,
 }) => {
+  const { theme } = useAppTheme();
+
   const getFormatIcon = () => {
     switch (book.format) {
       case 'PDF':
@@ -53,46 +55,68 @@ export const BookCard: React.FC<BookCardProps> = ({
               pressed && styles.mainPressed,
             ]}
           >
-          {/* Book Cover / Icon Box */}
-          <View style={styles.coverBox}>
-            {book.coverUri ? (
-              <Image
-                source={{ uri: book.coverUri }}
-                style={styles.coverImage}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={styles.placeholderContainer}>
-                <Ionicons
-                  name={getFormatIcon()}
-                  size={24}
-                  color={Colors.gold.primary}
+            {/* Book Cover / Icon Box */}
+            <View
+              style={[
+                styles.coverBox,
+                {
+                  backgroundColor: theme.bg.surfaceElevated,
+                  borderColor: theme.bg.border,
+                },
+              ]}
+            >
+              {book.coverUri ? (
+                <Image
+                  source={{ uri: book.coverUri }}
+                  style={styles.coverImage}
+                  resizeMode="cover"
                 />
+              ) : (
+                <View style={styles.placeholderContainer}>
+                  <Ionicons
+                    name={getFormatIcon()}
+                    size={24}
+                    color={theme.accent.primary}
+                  />
+                </View>
+              )}
+
+              <View
+                style={[
+                  styles.formatPill,
+                  {
+                    backgroundColor: theme.bg.darkest,
+                    borderColor: theme.accent.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.formatPillText, { color: theme.accent.primary }]}>
+                  {book.format}
+                </Text>
               </View>
-            )}
-
-            <View style={styles.formatPill}>
-              <Text style={styles.formatPillText}>{book.format}</Text>
             </View>
-          </View>
 
-          {/* Book Details */}
-          <View style={styles.detailsColumn}>
-            <Text style={styles.title} numberOfLines={2}>
-              {book.title}
-            </Text>
-            <Text style={styles.author} numberOfLines={1}>
-              {book.author}
-            </Text>
+            {/* Book Details */}
+            <View style={styles.detailsColumn}>
+              <Text style={[styles.title, { color: theme.text.primary }]} numberOfLines={2}>
+                {book.title}
+              </Text>
+              <Text style={[styles.author, { color: theme.text.secondary }]} numberOfLines={1}>
+                {book.author}
+              </Text>
 
-            <View style={styles.metaRow}>
-              <Text style={styles.metaText}>{formatFileSize(book.fileSizeBytes)}</Text>
-              <Text style={styles.metaDot}>•</Text>
-              <Text style={styles.metaText}>{formatDate(book.addedAt)}</Text>
+              <View style={styles.metaRow}>
+                <Text style={[styles.metaText, { color: theme.text.tertiary }]}>
+                  {formatFileSize(book.fileSizeBytes)}
+                </Text>
+                <Text style={[styles.metaDot, { color: theme.text.tertiary }]}>•</Text>
+                <Text style={[styles.metaText, { color: theme.text.tertiary }]}>
+                  {formatDate(book.addedAt)}
+                </Text>
+              </View>
             </View>
-          </View>
-        </Pressable>
-      </Link>
+          </Pressable>
+        </Link>
 
         {/* Options / Action Button (Sibling, NOT nested) */}
         <Pressable
@@ -107,7 +131,7 @@ export const BookCard: React.FC<BookCardProps> = ({
           <Ionicons
             name="ellipsis-vertical"
             size={18}
-            color={Colors.text.secondary}
+            color={theme.text.secondary}
           />
         </Pressable>
       </View>
@@ -136,9 +160,7 @@ const styles = StyleSheet.create({
     width: 54,
     height: 76,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.md,
@@ -158,9 +180,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 3,
     right: 3,
-    backgroundColor: 'rgba(11, 14, 20, 0.88)',
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 3,
@@ -168,21 +188,18 @@ const styles = StyleSheet.create({
   formatPillText: {
     fontSize: 9,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   detailsColumn: {
     flex: 1,
     justifyContent: 'center',
   },
   title: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
     lineHeight: 20,
   },
   author: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
     marginTop: 2,
   },
   metaRow: {
@@ -192,12 +209,10 @@ const styles = StyleSheet.create({
   },
   metaText: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
   },
   metaDot: {
     marginHorizontal: 5,
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
   },
   optionsButton: {
     width: 36,

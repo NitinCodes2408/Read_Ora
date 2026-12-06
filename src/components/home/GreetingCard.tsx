@@ -1,16 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface GreetingCardProps {
   style?: StyleProp<ViewStyle>;
 }
 
 export const GreetingCard: React.FC<GreetingCardProps> = ({ style }) => {
-  // Determine time of day greeting
+  const { theme } = useAppTheme();
+
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -22,14 +23,30 @@ export const GreetingCard: React.FC<GreetingCardProps> = ({ style }) => {
     <View style={[styles.container, style]}>
       <View style={styles.textColumn}>
         <View style={styles.greetingRow}>
-          <Text style={styles.greetingText}>{getGreeting()},</Text>
-          <Text style={styles.readerText}> Reader</Text>
+          <Text style={[styles.greetingText, { color: theme.text.primary }]}>
+            {getGreeting()},
+          </Text>
+          <Text style={[styles.readerText, { color: theme.accent.primary }]}> Reader</Text>
         </View>
-        <Text style={styles.tagline}>Your personal reading sanctum awaits.</Text>
+        <Text style={[styles.tagline, { color: theme.text.secondary }]}>
+          Your pure offline reading sanctum awaits.
+        </Text>
       </View>
-      <View style={styles.badgeContainer}>
-        <Ionicons name="moon-outline" size={16} color={Colors.gold.primary} />
-        <Text style={styles.badgeText}>Offline</Text>
+      <View
+        style={[
+          styles.badgeContainer,
+          {
+            backgroundColor: theme.bg.surfaceElevated,
+            borderColor: theme.bg.border,
+          },
+        ]}
+      >
+        <Ionicons
+          name={theme.isDark ? 'moon-outline' : 'sunny-outline'}
+          size={15}
+          color={theme.accent.primary}
+        />
+        <Text style={[styles.badgeText, { color: theme.accent.primary }]}>Offline</Text>
       </View>
     </View>
   );
@@ -51,35 +68,34 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
   },
   greetingText: {
-    ...Typography.title2,
+    fontSize: FontSize.xxl,
+    lineHeight: 30,
+    letterSpacing: -0.2,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   readerText: {
-    ...Typography.title2,
+    fontSize: FontSize.xxl,
+    lineHeight: 30,
+    letterSpacing: -0.2,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   tagline: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
+    lineHeight: 18,
     marginTop: 2,
   },
   badgeContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.midnight.surfaceElevated,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 5,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     gap: 5,
   },
   badgeText: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.semiBold,
-    color: Colors.gold.primary,
     letterSpacing: 0.3,
   },
 });

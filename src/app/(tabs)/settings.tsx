@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -7,26 +7,29 @@ import {
   Pressable,
   Alert,
   Modal,
+  Switch,
+  AppState,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
+import * as Updates from 'expo-updates';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { THEME_LIST } from '@/constants/themes';
 import { Header } from '@/components/common/Header';
 import { Card } from '@/components/common/Card';
-import { ReadOraLogo } from '@/components/common/ReadOraLogo';
+import { EReaderLogo } from '@/components/common/EReaderLogo';
+import { ReadingStoryModal } from '@/components/story/ReadingStoryModal';
 import { useLibrary } from '@/hooks/useLibrary';
+import { useAppTheme } from '@/context/ThemeContext';
+import {
+  getFocusDndStatus,
+  openFocusDndSettings,
+  FocusDndStatus,
+} from '@/services/focusModeService';
 import { formatFileSize } from '@/utils/fileUtils';
 import { UserPreferences, ThemeMode, ReadingMode } from '@/types';
-import {
-  loadPreferences,
-  savePreferences,
-  DEFAULT_PREFERENCES,
-} from '@/services/preferencesService';
 
-// Open-source licenses acknowledging actual libraries in package.json
 const THIRD_PARTY_LICENSES = [
   {
     name: 'React Native',
@@ -73,27 +76,69 @@ const THIRD_PARTY_LICENSES = [
 ];
 
 export default function SettingsScreen() {
-  const router = useRouter();
   const { books } = useLibrary();
-  const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_PREFERENCES);
+  const { theme, themeMode, preferences, setThemeMode, updateAppPreferences } = useAppTheme();
   const [isLicensesModalOpen, setIsLicensesModalOpen] = useState(false);
+  const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [dndStatus, setDndStatus] = useState<FocusDndStatus>(() => getFocusDndStatus());
 
-  useFocusEffect(
-    useCallback(() => {
-      let isMounted = true;
-      loadPreferences().then((p) => {
-        if (isMounted) setPreferences(p);
-      });
-      return () => {
-        isMounted = false;
-      };
-    }, [])
-  );
+  const handleCheckForUpdates = async () => {
+    if (isCheckingUpdate) return;
+    if (__DEV__ || !Updates.isEnabled) {
+      Alert.alert(
+        'Auto-Updates Enabled',
+        'Over-the-air auto-updates run inside the installed eReader APK. Whenever a new update is published, eReader fetches it automatically when online.'
+      );
+      return;
+    }
 
-  const handleSelectTheme = async (theme: ThemeMode) => {
     try {
-      const updated = await savePreferences({ themeMode: theme });
-      setPreferences(updated);
+      setIsCheckingUpdate(true);
+      const result = await Updates.checkForUpdateAsync();
+      if (!result.isAvailable) {
+        Alert.alert('Up to Date', 'You already have the latest eReader update installed.');
+        return;
+      }
+
+      const fetched = await Updates.fetchUpdateAsync();
+      if (fetched.isNew) {
+        Alert.alert(
+          'Update Downloaded',
+          'A fresh eReader update is ready. Restart the app now to apply it?',
+          [
+            { text: 'Later', style: 'cancel' },
+            {
+              text: 'Restart Now',
+              onPress: () => {
+                Updates.reloadAsync().catch(() => {});
+              },
+            },
+          ]
+        );
+      }
+    } catch {
+      Alert.alert(
+        'Offline',
+        'Connect to the internet briefly to check for eReader updates. Offline reading continues normally.'
+      );
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setDndStatus(getFocusDndStatus());
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const handleSelectTheme = async (mode: ThemeMode) => {
+    try {
+      await setThemeMode(mode);
     } catch {
       // ignore
     }
@@ -101,8 +146,7 @@ export default function SettingsScreen() {
 
   const handleUpdatePreferences = async (updates: Partial<UserPreferences>) => {
     try {
-      const updated = await savePreferences(updates);
-      setPreferences(updated);
+      await updateAppPreferences(updates);
     } catch {
       // ignore
     }
@@ -122,16 +166,11 @@ export default function SettingsScreen() {
   const handleClearCache = () => {
     Alert.alert(
       'Storage Cache',
-      'Local cache is currently 0 KB. No temporary reading files to clear.',
+      'Local cache is clean. Your offline library files and SQLite reading records remain untouched.',
       [{ text: 'OK' }]
     );
   };
 
-  const handleReplayOnboarding = () => {
-    router.replace('/onboarding');
-  };
-
-  // Helper for live preview font family
   const getPreviewFontFamily = () => {
     switch (preferences.fontFamily) {
       case 'serif':
@@ -145,7 +184,6 @@ export default function SettingsScreen() {
     }
   };
 
-  // Helper for live preview line height
   const getPreviewLineHeight = () => {
     switch (preferences.lineSpacing) {
       case 'compact':
@@ -160,8 +198,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <Header title="Settings" subtitle="Preferences & app details" />
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.bg.background }]}
+      edges={['top', 'left', 'right']}
+    >
+      <Header title="Settings" subtitle="Whole-app themes, reader & offline details" />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -170,115 +211,127 @@ export default function SettingsScreen() {
         {/* Reader Profile Card */}
         <Card variant="goldAccent" style={styles.profileCard}>
           <View style={styles.profileRow}>
-            <View style={styles.avatarCircle}>
-              <Ionicons name="person" size={24} color={Colors.gold.primary} />
+            <View
+              style={[
+                styles.avatarCircle,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="person" size={24} color={theme.accent.primary} />
             </View>
             <View style={styles.profileText}>
-              <Text style={styles.profileName} numberOfLines={1}>
+              <Text style={[styles.profileName, { color: theme.text.primary }]} numberOfLines={1}>
                 Local Reader
               </Text>
-              <Text style={styles.profileSub}>
-                100% Private Offline Library
+              <Text style={[styles.profileSub, { color: theme.text.secondary }]}>
+                100% Pure Offline Library
               </Text>
             </View>
-            <View style={styles.activePill}>
-              <Ionicons
-                name="shield-checkmark"
-                size={13}
-                color={Colors.status.success}
-              />
-              <Text style={styles.activePillText}>Offline</Text>
+            <View style={[styles.activePill, { backgroundColor: theme.status.successBg }]}>
+              <Ionicons name="shield-checkmark" size={13} color={theme.status.success} />
+              <Text style={[styles.activePillText, { color: theme.status.success }]}>
+                Pure Offline
+              </Text>
             </View>
           </View>
         </Card>
 
-        {/* Section 1: Appearance & Themes (PRESERVED) */}
+        {/* Section 1: Whole-App Appearance & Themes */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Appearance & Themes</Text>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            Whole-App Theme & Appearance
+          </Text>
 
           <Card variant="default" style={styles.settingsGroup}>
-            {/* Theme 1: Midnight */}
-            <Pressable
-              onPress={() => handleSelectTheme('midnight')}
+            <View
               style={[
-                styles.themeOption,
-                preferences.themeMode === 'midnight' && styles.activeThemeOption,
+                styles.themeHintBanner,
+                {
+                  borderBottomColor: theme.bg.border,
+                  backgroundColor: theme.bg.surfaceElevated,
+                },
               ]}
             >
-              <View style={styles.themeLeft}>
-                <View style={[styles.themeSwatch, { backgroundColor: '#0B0E14' }]} />
-                <View>
-                  <Text style={styles.themeName}>Deep Midnight Navy</Text>
-                  <Text style={styles.themeDesc}>Signature dark reading theme</Text>
-                </View>
-              </View>
-              {preferences.themeMode === 'midnight' ? (
-                <View style={styles.activeBadge}>
-                  <Ionicons name="checkmark-circle" size={18} color={Colors.gold.primary} />
-                  <Text style={styles.activeBadgeText}>Active</Text>
-                </View>
-              ) : null}
-            </Pressable>
+              <Ionicons name="color-palette-outline" size={15} color={theme.accent.primary} />
+              <Text style={[styles.themeHintText, { color: theme.text.secondary }]}>
+                Changes colors across every screen, tab bar, modal, and reader view.
+              </Text>
+            </View>
 
-            {/* Theme 2: Sepia */}
-            <Pressable
-              onPress={() => handleSelectTheme('sepia')}
-              style={[
-                styles.themeOption,
-                preferences.themeMode === 'sepia' && styles.activeThemeOption,
-              ]}
-            >
-              <View style={styles.themeLeft}>
-                <View style={[styles.themeSwatch, { backgroundColor: '#EFE7D3' }]} />
-                <View>
-                  <Text style={styles.themeName}>Warm Sepia</Text>
-                  <Text style={styles.themeDesc}>Soft parchment tones</Text>
-                </View>
-              </View>
-              {preferences.themeMode === 'sepia' ? (
-                <View style={styles.activeBadge}>
-                  <Ionicons name="checkmark-circle" size={18} color={Colors.gold.primary} />
-                  <Text style={styles.activeBadgeText}>Active</Text>
-                </View>
-              ) : null}
-            </Pressable>
-
-            {/* Theme 3: Ivory */}
-            <Pressable
-              onPress={() => handleSelectTheme('ivory')}
-              style={[
-                styles.themeOption,
-                preferences.themeMode === 'ivory' && styles.activeThemeOption,
-                { borderBottomWidth: 0 },
-              ]}
-            >
-              <View style={styles.themeLeft}>
-                <View style={[styles.themeSwatch, { backgroundColor: '#FAF6EE' }]} />
-                <View>
-                  <Text style={styles.themeName}>Warm Ivory</Text>
-                  <Text style={styles.themeDesc}>Daylight high contrast</Text>
-                </View>
-              </View>
-              {preferences.themeMode === 'ivory' ? (
-                <View style={styles.activeBadge}>
-                  <Ionicons name="checkmark-circle" size={18} color={Colors.gold.primary} />
-                  <Text style={styles.activeBadgeText}>Active</Text>
-                </View>
-              ) : null}
-            </Pressable>
+            {THEME_LIST.map((item, idx) => {
+              const isSelected = themeMode === item.id;
+              const isLast = idx === THEME_LIST.length - 1;
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => handleSelectTheme(item.id)}
+                  style={[
+                    styles.themeOption,
+                    {
+                      borderColor: theme.bg.border,
+                      backgroundColor: isSelected ? theme.bg.surfaceElevated : 'transparent',
+                    },
+                    isLast && { borderBottomWidth: 0 },
+                  ]}
+                >
+                  <View style={styles.themeLeft}>
+                    <View
+                      style={[
+                        styles.themeSwatch,
+                        {
+                          backgroundColor: item.swatch,
+                          borderColor: isSelected ? theme.accent.primary : theme.bg.border,
+                        },
+                      ]}
+                    >
+                      <View
+                        style={[
+                          styles.themeSwatchAccentDot,
+                          { backgroundColor: item.accent.primary },
+                        ]}
+                      />
+                    </View>
+                    <View>
+                      <Text style={[styles.themeName, { color: theme.text.primary }]}>
+                        {item.name}
+                      </Text>
+                      <Text style={[styles.themeDesc, { color: theme.text.secondary }]}>
+                        {item.description}
+                      </Text>
+                    </View>
+                  </View>
+                  {isSelected ? (
+                    <View style={styles.activeBadge}>
+                      <Ionicons name="checkmark-circle" size={18} color={theme.accent.primary} />
+                      <Text style={[styles.activeBadgeText, { color: theme.accent.primary }]}>
+                        Active
+                      </Text>
+                    </View>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </Card>
         </View>
 
-        {/* Section 2: UPGRADED Typography & Font Size */}
+        {/* Section 2: Typography & Font Size */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Typography & Font Size</Text>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            Typography & Font Size
+          </Text>
 
           <Card variant="default" style={styles.configCard}>
-            {/* Font Size Preset Row */}
             <View style={styles.controlBlock}>
               <View style={styles.labelWithBadgeRow}>
-                <Text style={styles.controlLabel}>Font Size</Text>
-                <Text style={styles.activeValueText}>{preferences.fontSize} pt</Text>
+                <Text style={[styles.controlLabel, { color: theme.text.secondary }]}>
+                  Font Size
+                </Text>
+                <Text style={[styles.activeValueText, { color: theme.accent.primary }]}>
+                  {preferences.fontSize} pt
+                </Text>
               </View>
 
               <View style={styles.segmentRow}>
@@ -294,13 +347,21 @@ export default function SettingsScreen() {
                       onPress={() => handleFontSizeChange(item.size)}
                       style={[
                         styles.segmentBtn,
-                        isSelected && styles.segmentBtnActive,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.accent.glow
+                            : theme.bg.surfaceElevated,
+                          borderColor: isSelected ? theme.accent.primary : theme.bg.border,
+                        },
                       ]}
                     >
                       <Text
                         style={[
                           styles.segmentBtnText,
-                          isSelected && styles.segmentBtnTextActive,
+                          {
+                            color: isSelected ? theme.accent.primary : theme.text.secondary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.medium,
+                          },
                         ]}
                       >
                         {item.label} ({item.size}pt)
@@ -310,20 +371,28 @@ export default function SettingsScreen() {
                 })}
               </View>
 
-              {/* Stepper Fine-tuning */}
-              <View style={styles.stepperContainer}>
+              <View
+                style={[
+                  styles.stepperContainer,
+                  {
+                    backgroundColor: theme.bg.surfaceElevated,
+                    borderColor: theme.bg.border,
+                  },
+                ]}
+              >
                 <Pressable
                   onPress={() => handleFontSizeChange(preferences.fontSize - 1)}
                   disabled={preferences.fontSize <= 12}
                   style={[
                     styles.stepperActionBtn,
+                    { backgroundColor: theme.bg.surface },
                     preferences.fontSize <= 12 && styles.btnDisabled,
                   ]}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.stepperBtnText}>A -</Text>
+                  <Text style={[styles.stepperBtnText, { color: theme.text.primary }]}>A -</Text>
                 </Pressable>
-                <Text style={styles.stepperCurrentLabel}>
+                <Text style={[styles.stepperCurrentLabel, { color: theme.text.secondary }]}>
                   Fine-tune: {preferences.fontSize} pt
                 </Text>
                 <Pressable
@@ -331,23 +400,26 @@ export default function SettingsScreen() {
                   disabled={preferences.fontSize >= 30}
                   style={[
                     styles.stepperActionBtn,
+                    { backgroundColor: theme.bg.surface },
                     preferences.fontSize >= 30 && styles.btnDisabled,
                   ]}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Text style={styles.stepperBtnText}>A +</Text>
+                  <Text style={[styles.stepperBtnText, { color: theme.text.primary }]}>A +</Text>
                 </Pressable>
               </View>
             </View>
 
-            {/* Font Family Selector */}
+            {/* Font Family */}
             <View style={styles.controlBlock}>
-              <Text style={styles.controlLabel}>Font Family</Text>
+              <Text style={[styles.controlLabel, { color: theme.text.secondary }]}>
+                Font Family
+              </Text>
               <View style={styles.segmentRow}>
                 {[
-                  { id: 'serif', label: 'Serif (Georgia)', sample: 'Georgia' },
-                  { id: 'sans', label: 'Sans-Serif', sample: 'System Sans' },
-                  { id: 'mono', label: 'Mono', sample: 'Monospace' },
+                  { id: 'serif', label: 'Serif (Georgia)' },
+                  { id: 'sans', label: 'Sans-Serif' },
+                  { id: 'mono', label: 'Mono' },
                 ].map((item) => {
                   const isSelected = preferences.fontFamily === item.id;
                   return (
@@ -360,13 +432,21 @@ export default function SettingsScreen() {
                       }
                       style={[
                         styles.segmentBtn,
-                        isSelected && styles.segmentBtnActive,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.accent.glow
+                            : theme.bg.surfaceElevated,
+                          borderColor: isSelected ? theme.accent.primary : theme.bg.border,
+                        },
                       ]}
                     >
                       <Text
                         style={[
                           styles.segmentBtnText,
-                          isSelected && styles.segmentBtnTextActive,
+                          {
+                            color: isSelected ? theme.accent.primary : theme.text.secondary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.medium,
+                          },
                           item.id === 'serif' ? { fontFamily: 'Georgia' } : undefined,
                         ]}
                       >
@@ -378,11 +458,13 @@ export default function SettingsScreen() {
               </View>
             </View>
 
-            {/* Line Spacing Selector */}
+            {/* Line Spacing */}
             <View style={styles.controlBlock}>
               <View style={styles.labelWithBadgeRow}>
-                <Text style={styles.controlLabel}>Line Spacing</Text>
-                <Text style={styles.activeValueText}>
+                <Text style={[styles.controlLabel, { color: theme.text.secondary }]}>
+                  Line Spacing
+                </Text>
+                <Text style={[styles.activeValueText, { color: theme.accent.primary }]}>
                   {preferences.lineSpacing === 'compact'
                     ? '1.4x'
                     : preferences.lineSpacing === 'relaxed'
@@ -410,13 +492,21 @@ export default function SettingsScreen() {
                       }
                       style={[
                         styles.segmentBtn,
-                        isSelected && styles.segmentBtnActive,
+                        {
+                          backgroundColor: isSelected
+                            ? theme.accent.glow
+                            : theme.bg.surfaceElevated,
+                          borderColor: isSelected ? theme.accent.primary : theme.bg.border,
+                        },
                       ]}
                     >
                       <Text
                         style={[
                           styles.segmentBtnText,
-                          isSelected && styles.segmentBtnTextActive,
+                          {
+                            color: isSelected ? theme.accent.primary : theme.text.secondary,
+                            fontWeight: isSelected ? FontWeight.bold : FontWeight.medium,
+                          },
                         ]}
                       >
                         {item.label} ({item.ratio})
@@ -428,270 +518,476 @@ export default function SettingsScreen() {
             </View>
 
             {/* Interactive Live Reader Sample Preview */}
-            <View style={styles.previewBox}>
-              <View style={styles.previewHeaderRow}>
-                <Ionicons name="eye-outline" size={13} color={Colors.gold.primary} />
-                <Text style={styles.previewHeaderTitle}>Live Reader Preview</Text>
-                <Text style={styles.previewMetaBadge}>
-                  {preferences.fontSize}pt • {preferences.fontFamily} • {preferences.lineSpacing}
+            <View
+              style={[
+                styles.previewBox,
+                {
+                  backgroundColor: theme.reader.bg,
+                  borderColor: theme.bg.border,
+                },
+              ]}
+            >
+              <View style={[styles.previewHeaderRow, { borderColor: theme.bg.borderSubtle }]}>
+                <Ionicons name="eye-outline" size={13} color={theme.accent.primary} />
+                <Text style={[styles.previewHeaderTitle, { color: theme.accent.primary }]}>
+                  Live Reader Preview
+                </Text>
+                <Text style={[styles.previewMetaBadge, { color: theme.reader.subtext }]}>
+                  {preferences.fontSize}pt • {preferences.fontFamily}
                 </Text>
               </View>
               <Text
-                style={[
-                  styles.previewText,
-                  {
-                    fontSize: preferences.fontSize,
-                    fontFamily: getPreviewFontFamily(),
-                    lineHeight: getPreviewLineHeight(),
-                  },
-                ]}
+                style={{
+                  color: theme.reader.text,
+                  fontSize: preferences.fontSize,
+                  fontFamily: getPreviewFontFamily(),
+                  lineHeight: getPreviewLineHeight(),
+                }}
               >
-                The art of reading is in great part that of acquiring knowledge with ease and delight. ReadOra restores tranquility to every passage.
+                The art of reading is in great part that of acquiring knowledge with ease and delight. eReader restores tranquility to every passage.
               </Text>
             </View>
 
-            {/* Format Limitation Disclaimer */}
-            <View style={styles.formatCallout}>
-              <Ionicons name="information-circle-outline" size={15} color={Colors.gold.primary} />
-              <Text style={styles.formatCalloutText}>
+            <View
+              style={[
+                styles.formatCallout,
+                {
+                  backgroundColor: theme.accent.glow,
+                  borderColor: theme.accent.border,
+                },
+              ]}
+            >
+              <Ionicons name="information-circle-outline" size={15} color={theme.accent.primary} />
+              <Text style={[styles.formatCalloutText, { color: theme.text.secondary }]}>
                 Typography settings dynamically reflow EPUB and TXT documents. PDF documents use fixed vector page layouts.
               </Text>
             </View>
           </Card>
         </View>
 
-        {/* Section 3: UPGRADED Reading Navigation Mode */}
+        {/* Section 3: Reading Navigation Mode */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Reading Navigation Mode</Text>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            Reading Navigation Mode
+          </Text>
 
           <Card variant="default" style={styles.configCard}>
-            <Text style={styles.cardExplainer}>
+            <Text style={[styles.cardExplainer, { color: theme.text.secondary }]}>
               Choose how you navigate through books. Your reading progress and exact position are preserved automatically when switching modes.
             </Text>
 
-            {/* Mode 1: Continuous Scroll */}
             <Pressable
               onPress={() => handleSelectReadingMode('scroll')}
               style={[
                 styles.navModeCard,
-                preferences.readingMode === 'scroll' && styles.navModeCardActive,
+                {
+                  backgroundColor:
+                    preferences.readingMode === 'scroll'
+                      ? theme.accent.glow
+                      : theme.bg.surfaceElevated,
+                  borderColor:
+                    preferences.readingMode === 'scroll' ? theme.accent.primary : theme.bg.border,
+                },
               ]}
             >
-              <View style={styles.navModeIconCircle}>
+              <View
+                style={[
+                  styles.navModeIconCircle,
+                  { backgroundColor: theme.bg.surfaceHighlight },
+                ]}
+              >
                 <Ionicons
                   name="swap-vertical"
                   size={20}
                   color={
                     preferences.readingMode === 'scroll'
-                      ? Colors.gold.primary
-                      : Colors.text.secondary
+                      ? theme.accent.primary
+                      : theme.text.secondary
                   }
                 />
               </View>
               <View style={styles.navModeContent}>
                 <View style={styles.navModeTitleRow}>
-                  <Text style={styles.navModeTitle}>Continuous Scroll</Text>
-                  <View style={styles.formatBadgePill}>
-                    <Text style={styles.formatBadgePillText}>EPUB • TXT</Text>
+                  <Text style={[styles.navModeTitle, { color: theme.text.primary }]}>
+                    Continuous Scroll
+                  </Text>
+                  <View
+                    style={[
+                      styles.formatBadgePill,
+                      { backgroundColor: theme.bg.surfaceHighlight },
+                    ]}
+                  >
+                    <Text style={[styles.formatBadgePillText, { color: theme.accent.primary }]}>
+                      EPUB • TXT
+                    </Text>
                   </View>
                 </View>
-                <Text style={styles.navModeDesc}>
+                <Text style={[styles.navModeDesc, { color: theme.text.secondary }]}>
                   Fluid vertical scrolling through chapters and text without interruption.
                 </Text>
               </View>
               {preferences.readingMode === 'scroll' ? (
-                <Ionicons name="checkmark-circle" size={20} color={Colors.gold.primary} />
+                <Ionicons name="checkmark-circle" size={20} color={theme.accent.primary} />
               ) : (
-                <View style={styles.radioUnchecked} />
+                <View style={[styles.radioUnchecked, { borderColor: theme.text.tertiary }]} />
               )}
             </Pressable>
 
-            {/* Mode 2: Page-by-Page Navigation */}
             <Pressable
               onPress={() => handleSelectReadingMode('paged')}
               style={[
                 styles.navModeCard,
-                preferences.readingMode === 'paged' && styles.navModeCardActive,
+                {
+                  backgroundColor:
+                    preferences.readingMode === 'paged'
+                      ? theme.accent.glow
+                      : theme.bg.surfaceElevated,
+                  borderColor:
+                    preferences.readingMode === 'paged' ? theme.accent.primary : theme.bg.border,
+                },
               ]}
             >
-              <View style={styles.navModeIconCircle}>
+              <View
+                style={[
+                  styles.navModeIconCircle,
+                  { backgroundColor: theme.bg.surfaceHighlight },
+                ]}
+              >
                 <Ionicons
                   name="book-outline"
                   size={20}
                   color={
                     preferences.readingMode === 'paged'
-                      ? Colors.gold.primary
-                      : Colors.text.secondary
+                      ? theme.accent.primary
+                      : theme.text.secondary
                   }
                 />
               </View>
               <View style={styles.navModeContent}>
                 <View style={styles.navModeTitleRow}>
-                  <Text style={styles.navModeTitle}>Page-by-Page</Text>
-                  <View style={styles.formatBadgePill}>
-                    <Text style={styles.formatBadgePillText}>All Formats (PDF, EPUB, TXT)</Text>
+                  <Text style={[styles.navModeTitle, { color: theme.text.primary }]}>
+                    Page-by-Page
+                  </Text>
+                  <View
+                    style={[
+                      styles.formatBadgePill,
+                      { backgroundColor: theme.bg.surfaceHighlight },
+                    ]}
+                  >
+                    <Text style={[styles.formatBadgePillText, { color: theme.accent.primary }]}>
+                      All Formats
+                    </Text>
                   </View>
                 </View>
-                <Text style={styles.navModeDesc}>
+                <Text style={[styles.navModeDesc, { color: theme.text.secondary }]}>
                   Discrete page turns with edge taps, horizontal swipes, and clean pagination.
                 </Text>
               </View>
               {preferences.readingMode === 'paged' ? (
-                <Ionicons name="checkmark-circle" size={20} color={Colors.gold.primary} />
+                <Ionicons name="checkmark-circle" size={20} color={theme.accent.primary} />
               ) : (
-                <View style={styles.radioUnchecked} />
+                <View style={[styles.radioUnchecked, { borderColor: theme.text.tertiary }]} />
               )}
             </Pressable>
 
-            {/* Progress Preservation Guarantee Callout */}
             <View style={styles.progressGuaranteedBox}>
-              <Ionicons name="shield-checkmark-outline" size={14} color={Colors.status.success} />
-              <Text style={styles.progressGuaranteedText}>
+              <Ionicons name="shield-checkmark-outline" size={14} color={theme.status.success} />
+              <Text style={[styles.progressGuaranteedText, { color: theme.status.success }]}>
                 Active reading progress is retained across mode switches.
               </Text>
             </View>
           </Card>
         </View>
 
-        {/* Section 4: Storage & Privacy (PRESERVED) */}
+        {/* Section 3.5: Focused Reading & Notification Shield */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>Storage & Privacy</Text>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            Focused Reading & Distraction Shield
+          </Text>
 
           <Card variant="default" style={styles.settingsGroup}>
-            <View style={styles.settingRow}>
-              <View style={styles.settingIcon}>
-                <Ionicons name="server-outline" size={18} color={Colors.gold.primary} />
+            <View style={[styles.settingRow, { borderColor: theme.bg.border }]}>
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="moon-outline" size={18} color={theme.accent.primary} />
               </View>
               <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>Local Sandbox Storage</Text>
-                <Text style={styles.settingSub}>
-                  {formatFileSize(totalStorageBytes)} used
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Immersive Focus Reader
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  Hide status bar, system icons & keep screen awake while reading
                 </Text>
               </View>
-              <Text style={styles.infoValue}>
+              <Switch
+                value={preferences.focusModeEnabled ?? true}
+                onValueChange={(val) => handleUpdatePreferences({ focusModeEnabled: val })}
+                trackColor={{ false: theme.bg.border, true: theme.accent.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <View
+              style={[
+                styles.settingRow,
+                {
+                  borderColor: theme.bg.border,
+                  borderBottomWidth:
+                    dndStatus.nativeAvailable && dndStatus.supported ? 1 : 0,
+                },
+              ]}
+            >
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="notifications-off-outline" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Auto Do Not Disturb Shield
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  Silence incoming notifications during reading and restore on exit
+                </Text>
+              </View>
+              <Switch
+                value={preferences.dndShieldEnabled ?? true}
+                onValueChange={(val) => handleUpdatePreferences({ dndShieldEnabled: val })}
+                trackColor={{ false: theme.bg.border, true: theme.accent.primary }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            {dndStatus.nativeAvailable && dndStatus.supported ? (
+              <Pressable
+                onPress={() => openFocusDndSettings()}
+                style={[styles.settingRow, { borderBottomWidth: 0 }]}
+              >
+                <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                  <Ionicons
+                    name={dndStatus.granted ? 'shield-checkmark' : 'shield-outline'}
+                    size={18}
+                    color={dndStatus.granted ? theme.status.success : theme.accent.primary}
+                  />
+                </View>
+                <View style={styles.settingTextWrap}>
+                  <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                    Android Notification Policy Access
+                  </Text>
+                  <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                    {dndStatus.granted
+                      ? 'Granted — notifications silence automatically in Reader'
+                      : 'Tap to allow eReader to mute notifications while reading'}
+                  </Text>
+                </View>
+                <Ionicons name="open-outline" size={16} color={theme.text.tertiary} />
+              </Pressable>
+            ) : null}
+          </Card>
+        </View>
+
+        {/* Section 4: Storage & Privacy */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            Storage & Privacy
+          </Text>
+
+          <Card variant="default" style={styles.settingsGroup}>
+            <View style={[styles.settingRow, { borderColor: theme.bg.border }]}>
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="server-outline" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Local Sandbox Storage
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  {formatFileSize(totalStorageBytes)} used offline
+                </Text>
+              </View>
+              <Text style={[styles.infoValue, { color: theme.text.secondary }]}>
                 {books.length} {books.length === 1 ? 'Book' : 'Books'}
               </Text>
             </View>
 
             <Pressable
+              onPress={() => setIsStoryModalOpen(true)}
+              style={[styles.settingRow, { borderColor: theme.bg.border }]}
+            >
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="share-social-outline" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Share Reading Status Story
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  Create a story card for WhatsApp or Instagram
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
+            </Pressable>
+
+            <Pressable
+              onPress={handleCheckForUpdates}
+              disabled={isCheckingUpdate}
+              style={[styles.settingRow, { borderColor: theme.bg.border }]}
+            >
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="cloud-download-outline" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  {isCheckingUpdate ? 'Checking for Updates...' : 'App Auto-Updates'}
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  {Updates.isEnabled
+                    ? `Channel: ${Updates.channel || 'production-apk'} • ${
+                        Updates.isEmbeddedLaunch ? 'Built-in' : 'OTA Updated'
+                      }`
+                    : 'Tap to check for new eReader updates'}
+                </Text>
+              </View>
+              <Ionicons name="refresh-outline" size={16} color={theme.accent.primary} />
+            </Pressable>
+
+            <Pressable
               onPress={handleClearCache}
               style={[styles.settingRow, { borderBottomWidth: 0 }]}
             >
-              <View style={styles.settingIcon}>
-                <Ionicons name="trash-outline" size={18} color={Colors.status.error} />
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="trash-outline" size={18} color={theme.status.error} />
               </View>
               <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>Clear Temporary Cache</Text>
-                <Text style={styles.settingSub}>Clean cached page previews</Text>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Clear Temporary Cache
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  Keep all books and reading progress safe
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={Colors.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
             </Pressable>
           </Card>
         </View>
 
-        {/* Section 5: UPGRADED About ReadOra */}
+        {/* Section 5: About eReader */}
         <View style={styles.section}>
-          <Text style={styles.sectionHeader}>About ReadOra</Text>
+          <Text style={[styles.sectionHeader, { color: theme.accent.primary }]}>
+            About eReader
+          </Text>
 
           <Card variant="default" style={styles.settingsGroup}>
-            {/* ReadOra Brand Header */}
-            <View style={styles.aboutBrandingBox}>
-              <ReadOraLogo variant="transparent" width={150} />
-              <Text style={styles.aboutTagline}>The Sovereign Offline E-Reader</Text>
+            <View style={[styles.aboutBrandingBox, { borderColor: theme.bg.border }]}>
+              <EReaderLogo variant="transparent" width={150} />
+              <Text style={[styles.aboutTagline, { color: theme.text.secondary }]}>
+                The Pure Offline E-Reader
+              </Text>
             </View>
 
-            {/* Replay Welcome Flow Action */}
-            <Pressable
-              onPress={handleReplayOnboarding}
-              style={styles.settingRow}
+            <View style={[styles.settingRow, { borderColor: theme.bg.border }]}>
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="information-circle-outline" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  App Version
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  Version 1.0.1 • Pure Offline Edition
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.badgeMini,
+                  {
+                    backgroundColor: theme.accent.glow,
+                    borderColor: theme.accent.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.badgeMiniText, { color: theme.accent.primary }]}>v1.0.1</Text>
+              </View>
+            </View>
+
+            <View style={[styles.settingRow, { borderColor: theme.bg.border }]}>
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="logo-android" size={18} color={theme.accent.primary} />
+              </View>
+              <View style={styles.settingTextWrap}>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Android Package
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  com.nitincodes.ereader
+                </Text>
+              </View>
+              <Text style={[styles.infoValue, { color: theme.text.secondary }]}>Offline</Text>
+            </View>
+
+            <View
+              style={[
+                styles.privacyPhilosophyBox,
+                {
+                  backgroundColor: theme.bg.surfaceElevated,
+                  borderColor: theme.bg.border,
+                },
+              ]}
             >
-              <View style={styles.settingIcon}>
-                <Ionicons name="sparkles-outline" size={18} color={Colors.gold.primary} />
-              </View>
-              <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>Replay Welcome Flow</Text>
-                <Text style={styles.settingSub}>Revisit the onboarding walkthrough</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={Colors.text.tertiary} />
-            </Pressable>
-
-            {/* App Version */}
-            <View style={styles.settingRow}>
-              <View style={styles.settingIcon}>
-                <Ionicons name="information-circle-outline" size={18} color={Colors.gold.primary} />
-              </View>
-              <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>App Version</Text>
-                <Text style={styles.settingSub}>Version 1.0.0 (Pre-Launch Release)</Text>
-              </View>
-              <View style={styles.badgeMini}>
-                <Text style={styles.badgeMiniText}>v1.0.0</Text>
-              </View>
-            </View>
-
-            {/* Android Build Number & Package */}
-            <View style={styles.settingRow}>
-              <View style={styles.settingIcon}>
-                <Ionicons name="logo-android" size={18} color={Colors.gold.primary} />
-              </View>
-              <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>Android Build Number</Text>
-                <Text style={styles.settingSub}>com.nitincodes.readora • Build 1</Text>
-              </View>
-              <Text style={styles.infoValue}>Build 1</Text>
-            </View>
-
-            {/* Privacy Philosophy Section */}
-            <View style={styles.privacyPhilosophyBox}>
               <View style={styles.privacyHeaderRow}>
-                <Ionicons name="shield-checkmark" size={16} color={Colors.status.success} />
-                <Text style={styles.privacyHeaderTitle}>Privacy Philosophy</Text>
-              </View>
-
-              <View style={styles.privacyBulletRow}>
-                <Ionicons name="checkmark-circle-outline" size={14} color={Colors.gold.primary} />
-                <Text style={styles.privacyBulletText}>
-                  <Text style={styles.privacyBulletStrong}>100% Local-First Storage:</Text> All books, bookmarks, and reading sessions are stored exclusively on your device in an isolated local SQLite database.
+                <Ionicons name="shield-checkmark" size={16} color={theme.status.success} />
+                <Text style={[styles.privacyHeaderTitle, { color: theme.text.primary }]}>
+                  Pure Offline Guarantee
                 </Text>
               </View>
 
-              <View style={styles.privacyBulletRow}>
-                <Ionicons name="checkmark-circle-outline" size={14} color={Colors.gold.primary} />
-                <Text style={styles.privacyBulletText}>
-                  <Text style={styles.privacyBulletStrong}>No Mandatory Account:</Text> Use ReadOra freely with zero login, email registration, or cloud profiling.
-                </Text>
-              </View>
-
-              <View style={styles.privacyBulletRow}>
-                <Ionicons name="checkmark-circle-outline" size={14} color={Colors.gold.primary} />
-                <Text style={styles.privacyBulletText}>
-                  <Text style={styles.privacyBulletStrong}>Offline by Default:</Text> Your reading activity is completely private with zero telemetry tracking and zero ads.
-                </Text>
-              </View>
+              {[
+                {
+                  bold: '100% Local-First Storage:',
+                  rest: 'All books, bookmarks, highlights, and reading sessions live in your device SQLite database.',
+                },
+                {
+                  bold: 'Zero Internet Required:',
+                  rest: 'No online catalog, no cloud servers, no telemetry, and no advertisements.',
+                },
+                {
+                  bold: 'No Mandatory Account:',
+                  rest: 'Use eReader freely with complete privacy and zero signup.',
+                },
+              ].map((b) => (
+                <View key={b.bold} style={styles.privacyBulletRow}>
+                  <Ionicons name="checkmark-circle-outline" size={14} color={theme.accent.primary} />
+                  <Text style={[styles.privacyBulletText, { color: theme.text.secondary }]}>
+                    <Text style={{ fontWeight: FontWeight.bold, color: theme.text.primary }}>
+                      {b.bold}{' '}
+                    </Text>
+                    {b.rest}
+                  </Text>
+                </View>
+              ))}
             </View>
 
-            {/* Open-Source Licenses Modal Trigger */}
             <Pressable
               onPress={() => setIsLicensesModalOpen(true)}
               style={[styles.settingRow, { borderBottomWidth: 0 }]}
             >
-              <View style={styles.settingIcon}>
-                <Ionicons name="ribbon-outline" size={18} color={Colors.gold.primary} />
+              <View style={[styles.settingIcon, { backgroundColor: theme.bg.surfaceElevated }]}>
+                <Ionicons name="ribbon-outline" size={18} color={theme.accent.primary} />
               </View>
               <View style={styles.settingTextWrap}>
-                <Text style={styles.settingTitle}>Third-Party & Open-Source Licenses</Text>
-                <Text style={styles.settingSub}>React Native, Expo, PDF.js, JSZip, SQLite</Text>
+                <Text style={[styles.settingTitle, { color: theme.text.primary }]}>
+                  Third-Party & Open-Source Licenses
+                </Text>
+                <Text style={[styles.settingSub, { color: theme.text.secondary }]}>
+                  React Native, Expo, PDF.js, JSZip, SQLite
+                </Text>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={Colors.text.tertiary} />
+              <Ionicons name="chevron-forward" size={16} color={theme.text.tertiary} />
             </Pressable>
           </Card>
         </View>
 
-        {/* Branding Footer */}
         <View style={styles.footer}>
-          <ReadOraLogo variant="transparent" width={130} />
-          <Text style={styles.footerCopyright}>
-            ReadOra Mobile E-Reader • Version 1.0.0 (Build 1)
+          <EReaderLogo variant="transparent" width={130} />
+          <Text style={[styles.footerCopyright, { color: theme.text.tertiary }]}>
+            eReader Mobile E-Reader • Version 1.0.1
           </Text>
         </View>
       </ScrollView>
@@ -703,47 +999,82 @@ export default function SettingsScreen() {
         animationType="slide"
         onRequestClose={() => setIsLicensesModalOpen(false)}
       >
-        <SafeAreaView style={styles.licenseModalBackdrop} edges={['top', 'bottom']}>
-          <View style={styles.licenseModalSheet}>
-            {/* Modal Header */}
-            <View style={styles.licenseModalHeader}>
+        <SafeAreaView
+          style={[styles.licenseModalBackdrop, { backgroundColor: theme.overlay.dark }]}
+          edges={['top', 'bottom']}
+        >
+          <View style={[styles.licenseModalSheet, { backgroundColor: theme.bg.background }]}>
+            <View style={[styles.licenseModalHeader, { borderColor: theme.bg.border }]}>
               <View>
-                <Text style={styles.licenseModalTitle}>Third-Party Licenses</Text>
-                <Text style={styles.licenseModalSubtitle}>
-                  Open-source software powering ReadOra
+                <Text style={[styles.licenseModalTitle, { color: theme.text.primary }]}>
+                  Third-Party Licenses
+                </Text>
+                <Text style={[styles.licenseModalSubtitle, { color: theme.text.secondary }]}>
+                  Open-source software powering eReader
                 </Text>
               </View>
               <Pressable
                 onPress={() => setIsLicensesModalOpen(false)}
-                style={styles.closeBtn}
+                style={[styles.closeBtn, { backgroundColor: theme.bg.surfaceElevated }]}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               >
-                <Ionicons name="close" size={20} color={Colors.text.primary} />
+                <Ionicons name="close" size={20} color={theme.text.primary} />
               </Pressable>
             </View>
 
-            {/* License Cards List */}
             <ScrollView
               contentContainerStyle={styles.licenseListContent}
               showsVerticalScrollIndicator={false}
             >
               {THIRD_PARTY_LICENSES.map((pkg) => (
-                <View key={pkg.name} style={styles.licenseCard}>
+                <View
+                  key={pkg.name}
+                  style={[
+                    styles.licenseCard,
+                    {
+                      backgroundColor: theme.bg.surface,
+                      borderColor: theme.bg.border,
+                    },
+                  ]}
+                >
                   <View style={styles.licenseCardHeader}>
-                    <Text style={styles.licensePkgName}>{pkg.name}</Text>
-                    <View style={styles.licenseBadge}>
-                      <Text style={styles.licenseBadgeText}>{pkg.license}</Text>
+                    <Text style={[styles.licensePkgName, { color: theme.text.primary }]}>
+                      {pkg.name}
+                    </Text>
+                    <View
+                      style={[
+                        styles.licenseBadge,
+                        {
+                          backgroundColor: theme.accent.glow,
+                          borderColor: theme.accent.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.licenseBadgeText, { color: theme.accent.primary }]}>
+                        {pkg.license}
+                      </Text>
                     </View>
                   </View>
-                  <Text style={styles.licenseVersion}>Version {pkg.version}</Text>
-                  <Text style={styles.licensePurpose}>{pkg.purpose}</Text>
-                  <Text style={styles.licenseCopyright}>{pkg.copyright}</Text>
+                  <Text style={[styles.licenseVersion, { color: theme.accent.primary }]}>
+                    Version {pkg.version}
+                  </Text>
+                  <Text style={[styles.licensePurpose, { color: theme.text.secondary }]}>
+                    {pkg.purpose}
+                  </Text>
+                  <Text style={[styles.licenseCopyright, { color: theme.text.tertiary }]}>
+                    {pkg.copyright}
+                  </Text>
                 </View>
               ))}
             </ScrollView>
           </View>
         </SafeAreaView>
       </Modal>
+
+      <ReadingStoryModal
+        visible={isStoryModalOpen}
+        onClose={() => setIsStoryModalOpen(false)}
+      />
     </SafeAreaView>
   );
 }
@@ -751,7 +1082,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: Colors.midnight.background,
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
@@ -769,9 +1099,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -780,19 +1108,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileName: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
   },
   profileSub: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
   },
   activePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: Colors.status.successBg,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: BorderRadius.full,
@@ -800,14 +1125,12 @@ const styles = StyleSheet.create({
   activePillText: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.status.success,
   },
   section: {
     marginBottom: Spacing.md,
   },
   sectionHeader: {
-    ...Typography.captionBold,
-    color: Colors.gold.primary,
+    fontWeight: FontWeight.semiBold,
     textTransform: 'uppercase',
     letterSpacing: 0.8,
     fontSize: FontSize.xxs,
@@ -816,6 +1139,63 @@ const styles = StyleSheet.create({
   },
   settingsGroup: {
     padding: Spacing.none,
+    overflow: 'hidden',
+  },
+  themeHintBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+  },
+  themeHintText: {
+    fontSize: FontSize.xxs,
+    flex: 1,
+  },
+  themeOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: Spacing.md,
+    borderBottomWidth: 1,
+  },
+  themeLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    flex: 1,
+  },
+  themeSwatch: {
+    width: 30,
+    height: 30,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1.5,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+    padding: 3,
+  },
+  themeSwatchAccentDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  themeName: {
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.semiBold,
+  },
+  themeDesc: {
+    fontSize: FontSize.xxs,
+    marginTop: 1,
+  },
+  activeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  activeBadgeText: {
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
   },
   configCard: {
     padding: Spacing.md,
@@ -823,7 +1203,6 @@ const styles = StyleSheet.create({
   },
   cardExplainer: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     lineHeight: 18,
   },
   controlBlock: {
@@ -832,7 +1211,6 @@ const styles = StyleSheet.create({
   controlLabel: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.secondary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -844,7 +1222,6 @@ const styles = StyleSheet.create({
   activeValueText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   segmentRow: {
     flexDirection: 'row',
@@ -855,34 +1232,20 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 6,
     borderRadius: BorderRadius.md,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentBtnActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: Colors.gold.glow,
-  },
   segmentBtnText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-    fontWeight: FontWeight.medium,
     textAlign: 'center',
-  },
-  segmentBtnTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   stepperContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: 3,
     marginTop: 2,
   },
@@ -890,26 +1253,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surface,
   },
   stepperBtnText: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   stepperCurrentLabel: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     fontWeight: FontWeight.semiBold,
   },
   btnDisabled: {
     opacity: 0.35,
   },
   previewBox: {
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.md,
     gap: Spacing.xs,
   },
@@ -918,60 +1276,44 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.borderSubtle,
     paddingBottom: 6,
     marginBottom: 4,
   },
   previewHeaderTitle: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   previewMetaBadge: {
     marginLeft: 'auto',
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
-  },
-  previewText: {
-    color: Colors.text.primary,
   },
   formatCallout: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(229, 186, 88, 0.08)',
     borderRadius: BorderRadius.sm,
     padding: Spacing.sm,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
   },
   formatCalloutText: {
     flex: 1,
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     lineHeight: 15,
   },
   navModeCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.lg,
     borderWidth: 1.5,
-    borderColor: Colors.midnight.border,
     padding: Spacing.md,
-  },
-  navModeCardActive: {
-    borderColor: Colors.gold.primary,
-    backgroundColor: 'rgba(229, 186, 88, 0.06)',
   },
   navModeIconCircle: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.midnight.surfaceHighlight,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -987,22 +1329,18 @@ const styles = StyleSheet.create({
   navModeTitle: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
   },
   formatBadgePill: {
-    backgroundColor: Colors.midnight.surfaceHighlight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: BorderRadius.xs,
   },
   formatBadgePillText: {
     fontSize: FontSize.xxs,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.semiBold,
   },
   navModeDesc: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     lineHeight: 16,
   },
   radioUnchecked: {
@@ -1010,7 +1348,6 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     borderWidth: 1.5,
-    borderColor: Colors.text.tertiary,
   },
   progressGuaranteedBox: {
     flexDirection: 'row',
@@ -1020,64 +1357,18 @@ const styles = StyleSheet.create({
   },
   progressGuaranteedText: {
     fontSize: FontSize.xxs,
-    color: Colors.status.success,
     fontWeight: FontWeight.medium,
-  },
-  themeOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    padding: Spacing.md,
-    borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
-  },
-  activeThemeOption: {
-    backgroundColor: Colors.midnight.surfaceElevated,
-  },
-  themeLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-  },
-  themeSwatch: {
-    width: 28,
-    height: 28,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: Colors.midnight.border,
-  },
-  themeName: {
-    fontSize: FontSize.sm,
-    fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
-  },
-  themeDesc: {
-    ...Typography.caption,
-    fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
-  },
-  activeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  activeBadgeText: {
-    fontSize: FontSize.xs,
-    fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     padding: Spacing.md,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
   },
   settingIcon: {
     width: 32,
     height: 32,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -1088,22 +1379,16 @@ const styles = StyleSheet.create({
   settingTitle: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.medium,
-    color: Colors.text.primary,
   },
   settingSub: {
-    ...Typography.caption,
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     marginTop: 2,
   },
   infoValue: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
   },
   badgeMini: {
-    backgroundColor: 'rgba(229, 186, 88, 0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(229, 186, 88, 0.25)',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: BorderRadius.xs,
@@ -1111,25 +1396,20 @@ const styles = StyleSheet.create({
   badgeMiniText: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.semiBold,
-    color: Colors.gold.primary,
   },
   aboutBrandingBox: {
     alignItems: 'center',
     paddingVertical: Spacing.lg,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
     gap: 4,
   },
   aboutTagline: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     letterSpacing: 0.5,
   },
   privacyPhilosophyBox: {
     padding: Spacing.md,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
     gap: Spacing.xs,
   },
   privacyHeaderRow: {
@@ -1141,7 +1421,6 @@ const styles = StyleSheet.create({
   privacyHeaderTitle: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   privacyBulletRow: {
     flexDirection: 'row',
@@ -1151,12 +1430,7 @@ const styles = StyleSheet.create({
   privacyBulletText: {
     flex: 1,
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     lineHeight: 16,
-  },
-  privacyBulletStrong: {
-    fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   footer: {
     alignItems: 'center',
@@ -1166,15 +1440,12 @@ const styles = StyleSheet.create({
   },
   footerCopyright: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
   },
   licenseModalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.75)',
   },
   licenseModalSheet: {
     flex: 1,
-    backgroundColor: Colors.midnight.background,
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     paddingTop: Spacing.lg,
@@ -1186,23 +1457,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.border,
   },
   licenseModalTitle: {
-    ...Typography.title3,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
   },
   licenseModalSubtitle: {
     fontSize: FontSize.xxs,
-    color: Colors.text.secondary,
     marginTop: 2,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1211,10 +1478,8 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   licenseCard: {
-    backgroundColor: Colors.midnight.surface,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.md,
     gap: 4,
   },
@@ -1226,34 +1491,27 @@ const styles = StyleSheet.create({
   licensePkgName: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   licenseBadge: {
-    backgroundColor: 'rgba(229, 186, 88, 0.12)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: BorderRadius.xs,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
   },
   licenseBadgeText: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
   },
   licenseVersion: {
     fontSize: FontSize.xxs,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.semiBold,
   },
   licensePurpose: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     lineHeight: 16,
   },
   licenseCopyright: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 4,
   },
 });

@@ -58,16 +58,17 @@ test('3.1 coverExtractionService uses bundled PDF.js for instant offline executi
   assert.ok(content.includes('pdfScript.textContent = PDF_JS_CODE'), 'Must inject pdf script directly');
 });
 
-// 4. Verify app.json configuration
-test('4.1 app.json contains valid versionCode and INTERNET permission', () => {
+// 4. Verify app.json pure offline configuration
+test('4.1 app.json enforces pure offline permissions and valid versionCode', () => {
   const appJsonPath = path.join(__dirname, '..', 'app.json');
   const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'));
 
-  assert.strictEqual(appJson.expo.android.package, 'com.nitincodes.readora');
+  assert.strictEqual(appJson.expo.android.package, 'com.nitincodes.ereader');
   assert.ok(appJson.expo.android.versionCode >= 1, 'versionCode must be >= 1');
   assert.ok(Array.isArray(appJson.expo.android.permissions), 'permissions must be an array');
-  assert.ok(appJson.expo.android.permissions.includes('INTERNET'), 'permissions must include INTERNET');
+  assert.ok(!appJson.expo.android.permissions.includes('INTERNET'), 'pure offline mode must NOT require INTERNET');
   assert.ok(typeof appJson.expo.version === 'string' && appJson.expo.version.length > 0, 'version must be specified');
+  assert.ok(!fs.existsSync(path.join(__dirname, '..', 'src', 'app', '(tabs)', 'discover.tsx')), 'Discover route must be removed');
 });
 
 // 5. Verify eas.json standalone production-apk profile

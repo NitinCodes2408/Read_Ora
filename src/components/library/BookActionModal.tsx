@@ -14,10 +14,10 @@ import {
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Book } from '@/types';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
 import { formatFileSize, formatDate } from '@/utils/fileUtils';
+import { useAppTheme } from '@/context/ThemeContext';
 import { Button } from '../common/Button';
 
 interface BookActionModalProps {
@@ -26,6 +26,7 @@ interface BookActionModalProps {
   onClose: () => void;
   onRemove: (bookId: string, deleteFile: boolean) => void;
   onRename?: (bookId: string, newTitle: string) => Promise<boolean> | void;
+  onShareStory?: (book: Book) => void;
 }
 
 export const BookActionModal: React.FC<BookActionModalProps> = ({
@@ -34,8 +35,10 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
   onClose,
   onRemove,
   onRename,
+  onShareStory,
 }) => {
   const router = useRouter();
+  const { theme } = useAppTheme();
   const [isConfirmingRemove, setIsConfirmingRemove] = useState(false);
   const [isEditingName, setIsEditingName] = useState(false);
   const [editedTitle, setEditedTitle] = useState(book?.title || '');
@@ -119,49 +122,67 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboardAvoid}
       >
-        <View style={styles.backdropContainer}>
+        <View style={[styles.backdropContainer, { backgroundColor: theme.overlay.dark }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} accessibilityLabel="Dismiss modal" />
-          <View style={styles.sheet}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: theme.bg.surface,
+                borderColor: theme.bg.border,
+              },
+            ]}
+          >
             {/* Case 1: Editing Book Name */}
             {isEditingName ? (
               <View style={styles.editSection}>
-                {/* Edit Header */}
                 <View style={styles.headerRow}>
                   <Pressable
                     onPress={handleCancelRename}
                     accessibilityRole="button"
                     accessibilityLabel="Back to book options"
-                    style={styles.backButton}
+                    style={[styles.backButton, { backgroundColor: theme.bg.surfaceElevated }]}
                   >
-                    <Ionicons name="arrow-back" size={18} color={Colors.text.primary} />
-                    <Text style={styles.backButtonText}>Back</Text>
+                    <Ionicons name="arrow-back" size={18} color={theme.text.primary} />
+                    <Text style={[styles.backButtonText, { color: theme.text.primary }]}>Back</Text>
                   </Pressable>
 
-                  <Text style={styles.modalHeadingText}>Edit Book Name</Text>
+                  <Text style={[styles.modalHeadingText, { color: theme.text.primary }]}>
+                    Edit Book Name
+                  </Text>
 
                   <Pressable
                     onPress={handleClose}
                     accessibilityRole="button"
                     accessibilityLabel="Close"
-                    style={styles.closeButton}
+                    style={[styles.closeButton, { backgroundColor: theme.bg.surfaceElevated }]}
                   >
-                    <Ionicons name="close" size={20} color={Colors.text.secondary} />
+                    <Ionicons name="close" size={20} color={theme.text.secondary} />
                   </Pressable>
                 </View>
 
-                {/* Edit Form */}
                 <View style={styles.editFormBox}>
-                  <Text style={styles.inputLabel}>BOOK TITLE</Text>
-                  <View style={[styles.inputWrapper, !!renameError && styles.inputWrapperError]}>
+                  <Text style={[styles.inputLabel, { color: theme.accent.primary }]}>
+                    BOOK TITLE
+                  </Text>
+                  <View
+                    style={[
+                      styles.inputWrapper,
+                      {
+                        backgroundColor: theme.bg.input,
+                        borderColor: renameError ? theme.status.error : theme.accent.primary,
+                      },
+                    ]}
+                  >
                     <TextInput
-                      style={styles.textInput}
+                      style={[styles.textInput, { color: theme.text.primary }]}
                       value={editedTitle}
                       onChangeText={(t) => {
                         setEditedTitle(t);
                         if (renameError) setRenameError(null);
                       }}
                       placeholder="Enter book title"
-                      placeholderTextColor={Colors.text.tertiary}
+                      placeholderTextColor={theme.text.tertiary}
                       autoFocus
                       selectTextOnFocus
                       returnKeyType="done"
@@ -176,21 +197,22 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                         accessibilityLabel="Clear text"
                         style={styles.clearInputBtn}
                       >
-                        <Ionicons name="close-circle" size={18} color={Colors.text.tertiary} />
+                        <Ionicons name="close-circle" size={18} color={theme.text.tertiary} />
                       </Pressable>
                     )}
                   </View>
 
                   {renameError ? (
-                    <Text style={styles.errorText}>{renameError}</Text>
+                    <Text style={[styles.errorText, { color: theme.status.error }]}>
+                      {renameError}
+                    </Text>
                   ) : (
-                    <Text style={styles.helpText}>
+                    <Text style={[styles.helpText, { color: theme.text.tertiary }]}>
                       This title will be displayed in your library, bookshelves, and reading views.
                     </Text>
                   )}
                 </View>
 
-                {/* Save and Cancel Buttons */}
                 <View style={styles.editActionsRow}>
                   <Button
                     title={isSavingRename ? 'Saving...' : 'Save Title'}
@@ -200,9 +222,9 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                     disabled={isSavingRename}
                     icon={
                       isSavingRename ? (
-                        <ActivityIndicator size="small" color={Colors.midnight.darkest} />
+                        <ActivityIndicator size="small" color={theme.text.inverse} />
                       ) : (
-                        <Ionicons name="checkmark" size={18} color={Colors.midnight.darkest} />
+                        <Ionicons name="checkmark" size={18} color={theme.text.inverse} />
                       )
                     }
                     style={styles.saveBtn}
@@ -222,32 +244,52 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
               /* Case 2: Confirming Delete / Removal */
               <View style={styles.confirmBox}>
                 <View style={styles.headerRow}>
-                  <View style={styles.formatTag}>
-                    <Text style={styles.formatTagText}>{book.format}</Text>
+                  <View
+                    style={[
+                      styles.formatTag,
+                      {
+                        backgroundColor: theme.accent.glow,
+                        borderColor: theme.accent.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.formatTagText, { color: theme.accent.primary }]}>
+                      {book.format}
+                    </Text>
                   </View>
                   <Pressable
                     onPress={handleClose}
                     accessibilityRole="button"
                     accessibilityLabel="Close"
-                    style={styles.closeButton}
+                    style={[styles.closeButton, { backgroundColor: theme.bg.surfaceElevated }]}
                   >
-                    <Ionicons name="close" size={20} color={Colors.text.secondary} />
+                    <Ionicons name="close" size={20} color={theme.text.secondary} />
                   </Pressable>
                 </View>
 
                 <View style={styles.deleteHeaderRow}>
-                  <View style={styles.deleteIconBadge}>
-                    <Ionicons name="trash-outline" size={22} color={Colors.status.error} />
+                  <View
+                    style={[
+                      styles.deleteIconBadge,
+                      {
+                        backgroundColor: theme.status.errorBg,
+                        borderColor: theme.status.error,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="trash-outline" size={22} color={theme.status.error} />
                   </View>
                   <View style={styles.deleteTitleBox}>
-                    <Text style={styles.confirmTitle}>Delete Book from ReadOra?</Text>
-                    <Text style={styles.confirmTargetTitle} numberOfLines={1}>
+                    <Text style={[styles.confirmTitle, { color: theme.status.error }]}>
+                      Delete Book from eReader?
+                    </Text>
+                    <Text style={[styles.confirmTargetTitle, { color: theme.text.secondary }]} numberOfLines={1}>
                       {`"${book.title}"`}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.confirmSub}>
+                <Text style={[styles.confirmSub, { color: theme.text.secondary }]}>
                   Choose whether to permanently delete the stored file from your device, or remove the book record from your library only.
                 </Text>
 
@@ -273,7 +315,7 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                     }}
                     variant="secondary"
                     size="md"
-                    icon={<Ionicons name="close-circle-outline" size={17} color="#CAD2E0" />}
+                    icon={<Ionicons name="close-circle-outline" size={17} color={theme.text.secondary} />}
                     style={styles.confirmSoftButton}
                   />
 
@@ -289,25 +331,41 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
             ) : (
               /* Case 3: Main Book Options Overview */
               <>
-                {/* Top Bar with Format Tag & Close */}
                 <View style={styles.headerRow}>
-                  <View style={styles.formatTag}>
-                    <Text style={styles.formatTagText}>{book.format}</Text>
+                  <View
+                    style={[
+                      styles.formatTag,
+                      {
+                        backgroundColor: theme.accent.glow,
+                        borderColor: theme.accent.border,
+                      },
+                    ]}
+                  >
+                    <Text style={[styles.formatTagText, { color: theme.accent.primary }]}>
+                      {book.format}
+                    </Text>
                   </View>
                   <Pressable
                     onPress={handleClose}
                     accessibilityRole="button"
                     accessibilityLabel="Close options"
-                    style={styles.closeButton}
+                    style={[styles.closeButton, { backgroundColor: theme.bg.surfaceElevated }]}
                   >
-                    <Ionicons name="close" size={20} color={Colors.text.secondary} />
+                    <Ionicons name="close" size={20} color={theme.text.secondary} />
                   </Pressable>
                 </View>
 
-                {/* Hero Row: Cover + Title + Quick Edit */}
                 <View style={styles.modalHeroRow}>
                   {book.coverUri ? (
-                    <View style={styles.modalCoverBox}>
+                    <View
+                      style={[
+                        styles.modalCoverBox,
+                        {
+                          backgroundColor: theme.bg.surfaceElevated,
+                          borderColor: theme.bg.border,
+                        },
+                      ]}
+                    >
                       <Image
                         source={{ uri: book.coverUri }}
                         style={styles.modalCoverImage}
@@ -317,7 +375,7 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                   ) : null}
                   <View style={styles.modalTitleBox}>
                     <View style={styles.titleWithEditRow}>
-                      <Text style={styles.title} numberOfLines={2}>
+                      <Text style={[styles.title, { color: theme.text.primary }]} numberOfLines={2}>
                         {book.title}
                       </Text>
                       <Pressable
@@ -325,58 +383,82 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                         hitSlop={8}
                         accessibilityRole="button"
                         accessibilityLabel="Edit book name"
-                        style={styles.quickEditBtn}
+                        style={[
+                          styles.quickEditBtn,
+                          {
+                            backgroundColor: theme.accent.glow,
+                            borderColor: theme.accent.border,
+                          },
+                        ]}
                       >
-                        <Ionicons name="pencil" size={14} color={Colors.gold.primary} />
+                        <Ionicons name="pencil" size={14} color={theme.accent.primary} />
                       </Pressable>
                     </View>
-                    <Text style={styles.author} numberOfLines={1}>
+                    <Text style={[styles.author, { color: theme.accent.primary }]} numberOfLines={1}>
                       {book.author}
                     </Text>
-                    <Text style={styles.filename} numberOfLines={1}>
+                    <Text style={[styles.filename, { color: theme.text.tertiary }]} numberOfLines={1}>
                       {book.originalFilename}
                     </Text>
                   </View>
                 </View>
 
                 {/* Info Grid */}
-                <View style={styles.infoGrid}>
+                <View style={[styles.infoGrid, { backgroundColor: theme.bg.surfaceElevated }]}>
                   <View style={styles.infoBox}>
-                    <Text style={styles.infoLabel}>File Size</Text>
-                    <Text style={styles.infoValue}>{formatFileSize(book.fileSizeBytes)}</Text>
+                    <Text style={[styles.infoLabel, { color: theme.text.tertiary }]}>File Size</Text>
+                    <Text style={[styles.infoValue, { color: theme.text.primary }]}>
+                      {formatFileSize(book.fileSizeBytes)}
+                    </Text>
                   </View>
 
                   <View style={styles.infoBox}>
-                    <Text style={styles.infoLabel}>Imported</Text>
-                    <Text style={styles.infoValue}>{formatDate(book.addedAt)}</Text>
+                    <Text style={[styles.infoLabel, { color: theme.text.tertiary }]}>Imported</Text>
+                    <Text style={[styles.infoValue, { color: theme.text.primary }]}>
+                      {formatDate(book.addedAt)}
+                    </Text>
                   </View>
 
                   <View style={styles.infoBox}>
-                    <Text style={styles.infoLabel}>Storage Status</Text>
-                    <Text style={[styles.infoValue, { color: Colors.status.success }]}>
+                    <Text style={[styles.infoLabel, { color: theme.text.tertiary }]}>Storage</Text>
+                    <Text style={[styles.infoValue, { color: theme.status.success }]}>
                       Offline Ready
                     </Text>
                   </View>
                 </View>
 
-                {/* Action Buttons: Open, Edit Name, Delete */}
+                {/* Action Buttons */}
                 <View style={styles.actionsContainer}>
                   <Button
                     title="Open Book"
                     onPress={handleReadPress}
                     variant="primary"
                     size="lg"
-                    icon={<Ionicons name="book-outline" size={18} color={Colors.midnight.darkest} />}
+                    icon={<Ionicons name="book-outline" size={18} color={theme.text.inverse} />}
                     style={styles.readButton}
                   />
+
+                  {onShareStory ? (
+                    <Button
+                      title="Upload Reading Status Story"
+                      onPress={() => {
+                        const target = book;
+                        handleClose();
+                        onShareStory(target);
+                      }}
+                      variant="outline"
+                      size="md"
+                      icon={<Ionicons name="sparkles-outline" size={17} color={theme.accent.primary} />}
+                      style={styles.readButton}
+                    />
+                  ) : null}
 
                   <Button
                     title="Edit Book Name"
                     onPress={handleStartRename}
                     variant="secondary"
                     size="md"
-                    icon={<Ionicons name="create-outline" size={17} color={Colors.gold.primary} />}
-                    textStyle={{ color: '#E0E6F0' }}
+                    icon={<Ionicons name="create-outline" size={17} color={theme.accent.primary} />}
                     style={styles.editButton}
                   />
 
@@ -385,9 +467,15 @@ export const BookActionModal: React.FC<BookActionModalProps> = ({
                     onPress={() => setIsConfirmingRemove(true)}
                     variant="secondary"
                     size="md"
-                    icon={<Ionicons name="trash-outline" size={17} color={Colors.status.error} />}
-                    textStyle={{ color: Colors.status.error }}
-                    style={styles.removeButton}
+                    icon={<Ionicons name="trash-outline" size={17} color={theme.status.error} />}
+                    textStyle={{ color: theme.status.error }}
+                    style={[
+                      styles.removeButton,
+                      {
+                        backgroundColor: theme.status.errorBg,
+                        borderColor: theme.status.error,
+                      },
+                    ]}
                   />
                 </View>
               </>
@@ -405,15 +493,12 @@ const styles = StyleSheet.create({
   },
   backdropContainer: {
     flex: 1,
-    backgroundColor: Colors.overlay.dark,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Colors.midnight.surface,
     borderTopLeftRadius: BorderRadius.xxl,
     borderTopRightRadius: BorderRadius.xxl,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.lg,
     paddingBottom: Spacing.xxl,
   },
@@ -424,9 +509,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   modalHeadingText: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: '#FFFFFF',
     fontWeight: FontWeight.bold,
   },
   backButton: {
@@ -436,17 +519,13 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
   },
   backButtonText: {
     fontSize: FontSize.xs,
-    color: Colors.text.primary,
     fontWeight: FontWeight.medium,
   },
   formatTag: {
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: BorderRadius.xs,
@@ -454,14 +533,12 @@ const styles = StyleSheet.create({
   formatTagText: {
     fontSize: FontSize.xs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     letterSpacing: 0.5,
   },
   closeButton: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -474,9 +551,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 84,
     borderRadius: BorderRadius.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     marginRight: Spacing.md,
     overflow: 'hidden',
   },
@@ -496,34 +571,30 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   title: {
-    ...Typography.title3,
-    color: Colors.text.primary,
+    fontSize: FontSize.xl,
+    fontWeight: FontWeight.semiBold,
+    lineHeight: 26,
     flex: 1,
   },
   quickEditBtn: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   author: {
     fontSize: FontSize.sm,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.medium,
     marginBottom: 4,
   },
   filename: {
     fontSize: FontSize.xs,
-    color: Colors.text.tertiary,
   },
   infoGrid: {
     flexDirection: 'row',
     gap: Spacing.sm,
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.lg,
     padding: Spacing.md,
     marginBottom: Spacing.lg,
@@ -533,7 +604,6 @@ const styles = StyleSheet.create({
   },
   infoLabel: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 2,
@@ -541,7 +611,6 @@ const styles = StyleSheet.create({
   infoValue: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.semiBold,
-    color: Colors.text.primary,
   },
   actionsContainer: {
     gap: Spacing.sm,
@@ -551,16 +620,10 @@ const styles = StyleSheet.create({
   },
   editButton: {
     width: '100%',
-    backgroundColor: '#161A24',
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   removeButton: {
     width: '100%',
-    backgroundColor: '#1C1518',
-    borderColor: 'rgba(248, 113, 113, 0.3)',
   },
-
-  /* Edit View Styles */
   editSection: {
     paddingTop: Spacing.xs,
   },
@@ -570,26 +633,19 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: FontSize.xxs,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     letterSpacing: 0.6,
     marginBottom: 8,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#12151E',
     borderWidth: 1,
-    borderColor: Colors.gold.primary,
     borderRadius: BorderRadius.md,
     paddingHorizontal: Spacing.md,
     height: 48,
   },
-  inputWrapperError: {
-    borderColor: Colors.status.error,
-  },
   textInput: {
     flex: 1,
-    color: '#FFFFFF',
     fontSize: FontSize.md,
     paddingVertical: 0,
   },
@@ -598,12 +654,10 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: FontSize.xs,
-    color: Colors.status.error,
     marginTop: 6,
   },
   helpText: {
     fontSize: FontSize.xs,
-    color: Colors.text.tertiary,
     marginTop: 6,
     lineHeight: 16,
   },
@@ -618,8 +672,6 @@ const styles = StyleSheet.create({
     width: '100%',
     borderColor: 'transparent',
   },
-
-  /* Delete Confirmation Styles */
   confirmBox: {
     paddingTop: Spacing.xs,
   },
@@ -633,9 +685,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: 'rgba(248, 113, 113, 0.15)',
     borderWidth: 1,
-    borderColor: 'rgba(248, 113, 113, 0.3)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -643,19 +693,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   confirmTitle: {
-    ...Typography.headline,
     fontSize: FontSize.md,
-    color: Colors.status.error,
+    fontWeight: FontWeight.bold,
   },
   confirmTargetTitle: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     fontStyle: 'italic',
     marginTop: 2,
   },
   confirmSub: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
     marginVertical: Spacing.md,
     lineHeight: 18,
   },

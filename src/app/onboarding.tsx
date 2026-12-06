@@ -15,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius, Shadows } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
-import { ReadOraLogo } from '@/components/common/ReadOraLogo';
+import { EReaderLogo } from '@/components/common/EReaderLogo';
 import { setHasCompletedOnboarding } from '@/services/preferencesService';
 
 interface OnboardingSlide {
@@ -32,7 +32,7 @@ const ONBOARDING_SLIDES: OnboardingSlide[] = [
     heroImage: require('../../assets/brand/hero-reading-nook.jpg'),
     tagline: 'YOUR BOOKS. YOUR WORLD.',
     title: 'Read Without Limits',
-    subtitle: 'Discover, organize and enjoy your books in one beautiful place.',
+    subtitle: 'Import, organize and enjoy your books in one beautiful offline library.',
   },
   {
     id: '2',
@@ -52,6 +52,13 @@ const ONBOARDING_SLIDES: OnboardingSlide[] = [
 
 export default function OnboardingScreen() {
   const router = useRouter();
+
+  // Instantly redirect to home if onboarding is triggered
+  React.useEffect(() => {
+    setHasCompletedOnboarding(true).catch(() => {});
+    router.replace('/(tabs)/home');
+  }, [router]);
+
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [activeSlide, setActiveSlide] = useState(0);
@@ -85,7 +92,7 @@ export default function OnboardingScreen() {
       <View style={styles.screenContainer}>
         {/* Top Header: Brand Logo & Skip Action */}
         <View style={styles.header}>
-          <ReadOraLogo variant="transparent" width={135} />
+          <EReaderLogo variant="transparent" width={135} />
           <Pressable
             onPress={handleSkip}
             style={styles.skipButton}
@@ -212,7 +219,7 @@ export default function OnboardingScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel={
-              isLastSlide ? 'Get Started with ReadOra' : 'Next slide'
+              isLastSlide ? 'Get Started with eReader' : 'Next slide'
             }
           >
             <Ionicons

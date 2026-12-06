@@ -1,8 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import { Colors } from '@/constants/colors';
 import { BorderRadius, Spacing } from '@/constants/spacing';
-import { FontSize, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 import { Button } from './Button';
 
 interface EmptyStateProps {
@@ -26,16 +26,26 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   onSecondaryActionPress,
   style,
 }) => {
+  const { theme } = useAppTheme();
+
   return (
     <View style={[styles.container, style]}>
-      <View style={styles.iconCircle}>
+      <View
+        style={[
+          styles.iconCircle,
+          {
+            backgroundColor: theme.accent.glow,
+            borderColor: theme.accent.border,
+          },
+        ]}
+      >
         <View style={styles.iconInner}>
           {icon}
         </View>
       </View>
-      
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.description}>{description}</Text>
+
+      <Text style={[styles.title, { color: theme.text.primary }]}>{title}</Text>
+      <Text style={[styles.description, { color: theme.text.secondary }]}>{description}</Text>
 
       {actionTitle && onActionPress && (
         <Button
@@ -71,9 +81,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: BorderRadius.full,
-    backgroundColor: Colors.gold.glow,
     borderWidth: 1,
-    borderColor: Colors.gold.border,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: Spacing.md,
@@ -83,12 +91,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    ...Typography.headline,
+    fontSize: FontSize.lg,
+    fontWeight: FontWeight.semiBold,
+    lineHeight: 24,
     textAlign: 'center',
     marginBottom: Spacing.xs,
   },
   description: {
-    ...Typography.bodySecondary,
     textAlign: 'center',
     fontSize: FontSize.sm,
     lineHeight: 20,

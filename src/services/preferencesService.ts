@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { UserPreferences } from '@/types';
 
-const PREFERENCES_STORAGE_KEY = '@readora_user_preferences_v1';
+const PREFERENCES_STORAGE_KEY = '@ereader_user_preferences_v1';
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   themeMode: 'midnight',
@@ -9,7 +9,30 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   fontFamily: 'serif',
   lineSpacing: 'normal',
   readingMode: 'paged',
+  focusModeEnabled: true,
+  dndShieldEnabled: true,
+  lastHighlightColor: '#F5D061',
 };
+
+type PreferencesListener = (prefs: UserPreferences) => void;
+const listeners = new Set<PreferencesListener>();
+
+export function subscribePreferences(listener: PreferencesListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyPreferencesListeners(prefs: UserPreferences): void {
+  for (const listener of listeners) {
+    try {
+      listener(prefs);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
 
 /**
  * Load saved user preferences, or return default
@@ -32,7 +55,7 @@ export async function loadPreferences(): Promise<UserPreferences> {
 }
 
 /**
- * Save updated user preferences
+ * Save updated user preferences and notify reactive subscribers (whole-app theme sync)
  */
 export async function savePreferences(
   updates: Partial<UserPreferences>
@@ -44,6 +67,7 @@ export async function savePreferences(
       ...updates,
     };
     await AsyncStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(updated));
+    notifyPreferencesListeners(updated);
     return updated;
   } catch (err) {
     console.error('[preferencesService] Failed to save preferences:', err);
@@ -51,7 +75,7 @@ export async function savePreferences(
   }
 }
 
-const ONBOARDING_COMPLETED_KEY = '@readora_onboarding_completed_v1';
+const ONBOARDING_COMPLETED_KEY = '@ereader_onboarding_completed_v1';
 
 /**
  * Check if the user has already completed onboarding

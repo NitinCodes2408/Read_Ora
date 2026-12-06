@@ -6,13 +6,14 @@ import {
   StyleSheet,
   Pressable,
   ScrollView,
+  TextInput,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing, BorderRadius } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
 import { Bookmark, Annotation } from '@/types';
 import { formatDate } from '@/utils/fileUtils';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export interface TocItem {
   title: string;
@@ -31,6 +32,8 @@ interface ReaderTocModalProps {
   onSelectPage: (page: number) => void;
   onDeleteBookmark: (bookmarkId: string) => void;
   onDeleteAnnotation?: (annotationId: string) => void;
+  onUpdateAnnotationNote?: (annotationId: string, note: string) => Promise<void> | void;
+  onShareQuote?: (annotation: Annotation) => void;
 }
 
 export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
@@ -44,8 +47,13 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
   onSelectPage,
   onDeleteBookmark,
   onDeleteAnnotation,
+  onUpdateAnnotationNote,
+  onShareQuote,
 }) => {
+  const { theme } = useAppTheme();
   const [activeTab, setActiveTab] = useState<'toc' | 'bookmarks' | 'annotations'>('toc');
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [draftNote, setDraftNote] = useState<string>('');
 
   return (
     <Modal
@@ -54,42 +62,61 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
+      <Pressable
+        style={[styles.backdrop, { backgroundColor: theme.overlay.dark }]}
+        onPress={onClose}
+      >
+        <Pressable
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.bg.surface,
+              borderColor: theme.bg.border,
+            },
+          ]}
+          onPress={(e) => e.stopPropagation()}
+        >
           {/* Header */}
           <View style={styles.headerRow}>
             <View style={styles.headerTitleWrap}>
-              <Text style={styles.bookTitle} numberOfLines={1}>
+              <Text style={[styles.bookTitle, { color: theme.text.primary }]} numberOfLines={1}>
                 {bookTitle}
               </Text>
             </View>
             <Pressable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              style={styles.closeBtn}
+              style={[styles.closeBtn, { backgroundColor: theme.bg.surfaceElevated }]}
             >
-              <Ionicons name="close" size={20} color={Colors.text.secondary} />
+              <Ionicons name="close" size={20} color={theme.text.secondary} />
             </Pressable>
           </View>
 
           {/* Tab Selector */}
-          <View style={styles.tabBar}>
+          <View style={[styles.tabBar, { backgroundColor: theme.bg.surfaceElevated }]}>
             <Pressable
               onPress={() => setActiveTab('toc')}
               style={[
                 styles.tabButton,
-                activeTab === 'toc' && styles.tabButtonActive,
+                activeTab === 'toc' && {
+                  backgroundColor: theme.accent.glow,
+                  borderWidth: 1,
+                  borderColor: theme.accent.border,
+                },
               ]}
             >
               <Ionicons
                 name="list"
                 size={15}
-                color={activeTab === 'toc' ? Colors.gold.primary : Colors.text.secondary}
+                color={activeTab === 'toc' ? theme.accent.primary : theme.text.secondary}
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'toc' && styles.tabTextActive,
+                  {
+                    color: activeTab === 'toc' ? theme.accent.primary : theme.text.secondary,
+                    fontWeight: activeTab === 'toc' ? FontWeight.bold : FontWeight.medium,
+                  },
                 ]}
               >
                 Chapters ({tocItems.length})
@@ -100,18 +127,29 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
               onPress={() => setActiveTab('bookmarks')}
               style={[
                 styles.tabButton,
-                activeTab === 'bookmarks' && styles.tabButtonActive,
+                activeTab === 'bookmarks' && {
+                  backgroundColor: theme.accent.glow,
+                  borderWidth: 1,
+                  borderColor: theme.accent.border,
+                },
               ]}
             >
               <Ionicons
                 name="bookmark"
                 size={15}
-                color={activeTab === 'bookmarks' ? Colors.gold.primary : Colors.text.secondary}
+                color={
+                  activeTab === 'bookmarks' ? theme.accent.primary : theme.text.secondary
+                }
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'bookmarks' && styles.tabTextActive,
+                  {
+                    color:
+                      activeTab === 'bookmarks' ? theme.accent.primary : theme.text.secondary,
+                    fontWeight:
+                      activeTab === 'bookmarks' ? FontWeight.bold : FontWeight.medium,
+                  },
                 ]}
               >
                 Bookmarks ({bookmarks.length})
@@ -122,18 +160,29 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
               onPress={() => setActiveTab('annotations')}
               style={[
                 styles.tabButton,
-                activeTab === 'annotations' && styles.tabButtonActive,
+                activeTab === 'annotations' && {
+                  backgroundColor: theme.accent.glow,
+                  borderWidth: 1,
+                  borderColor: theme.accent.border,
+                },
               ]}
             >
               <Ionicons
                 name="color-palette-outline"
                 size={15}
-                color={activeTab === 'annotations' ? Colors.gold.primary : Colors.text.secondary}
+                color={
+                  activeTab === 'annotations' ? theme.accent.primary : theme.text.secondary
+                }
               />
               <Text
                 style={[
                   styles.tabText,
-                  activeTab === 'annotations' && styles.tabTextActive,
+                  {
+                    color:
+                      activeTab === 'annotations' ? theme.accent.primary : theme.text.secondary,
+                    fontWeight:
+                      activeTab === 'annotations' ? FontWeight.bold : FontWeight.medium,
+                  },
                 ]}
               >
                 Highlights ({annotations.length})
@@ -142,25 +191,33 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
           </View>
 
           {/* Content Area */}
-          <ScrollView
-            style={styles.scrollList}
-            showsVerticalScrollIndicator={false}
-          >
+          <ScrollView style={styles.scrollList} showsVerticalScrollIndicator={false}>
             {activeTab === 'toc' ? (
               tocItems.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                  <Ionicons name="book-outline" size={32} color={Colors.text.tertiary} />
-                  <Text style={styles.emptyTitle}>No Chapters Detected</Text>
-                  <Text style={styles.emptySubtitle}>
+                  <Ionicons name="book-outline" size={32} color={theme.text.tertiary} />
+                  <Text style={[styles.emptyTitle, { color: theme.text.primary }]}>
+                    No Chapters Detected
+                  </Text>
+                  <Text style={[styles.emptySubtitle, { color: theme.text.secondary }]}>
                     Use the bottom page controls to navigate through the book.
                   </Text>
                 </View>
               ) : (
                 <>
-                  <View style={styles.tocSummaryBar}>
-                    <Ionicons name="shield-checkmark" size={13} color={Colors.gold.primary} />
-                    <Text style={styles.tocSummaryText}>
-                      Unabridged Edition • {tocItems.filter((t) => !t.isFrontMatter).length || tocItems.length} Story Chapters ({tocItems.length} Sections)
+                  <View
+                    style={[
+                      styles.tocSummaryBar,
+                      {
+                        backgroundColor: theme.accent.glow,
+                        borderColor: theme.accent.border,
+                      },
+                    ]}
+                  >
+                    <Ionicons name="shield-checkmark" size={13} color={theme.accent.primary} />
+                    <Text style={[styles.tocSummaryText, { color: theme.accent.primary }]}>
+                      Unabridged Edition •{' '}
+                      {tocItems.filter((t) => !t.isFrontMatter).length || tocItems.length} Story Chapters ({tocItems.length} Sections)
                     </Text>
                   </View>
 
@@ -176,7 +233,8 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                         }}
                         style={({ pressed }) => [
                           styles.tocRow,
-                          isCurrent && styles.tocRowCurrent,
+                          { borderColor: theme.bg.borderSubtle },
+                          isCurrent && { backgroundColor: theme.bg.surfaceElevated },
                           pressed && styles.rowPressed,
                         ]}
                       >
@@ -190,28 +248,54 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                                 : 'book-outline'
                             }
                             size={14}
-                            color={isCurrent ? Colors.gold.primary : item.isFrontMatter ? Colors.text.tertiary : Colors.text.secondary}
+                            color={
+                              isCurrent
+                                ? theme.accent.primary
+                                : item.isFrontMatter
+                                ? theme.text.tertiary
+                                : theme.text.secondary
+                            }
                           />
                           <Text
                             style={[
                               styles.tocTitle,
-                              isCurrent && styles.tocTitleActive,
-                              item.isFrontMatter && styles.tocTitleFrontMatter,
+                              {
+                                color: isCurrent
+                                  ? theme.accent.primary
+                                  : item.isFrontMatter
+                                  ? theme.text.tertiary
+                                  : theme.text.secondary,
+                              },
+                              isCurrent && { fontWeight: FontWeight.semiBold },
+                              item.isFrontMatter && { fontStyle: 'italic' },
                             ]}
                             numberOfLines={1}
                           >
                             {item.title}
                           </Text>
                           {item.isFrontMatter && (
-                            <View style={styles.frontMatterBadge}>
-                              <Text style={styles.frontMatterBadgeText}>Front Matter</Text>
+                            <View
+                              style={[
+                                styles.frontMatterBadge,
+                                { backgroundColor: theme.bg.surfaceElevated },
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.frontMatterBadgeText,
+                                  { color: theme.text.tertiary },
+                                ]}
+                              >
+                                Front Matter
+                              </Text>
                             </View>
                           )}
                         </View>
                         <Text
                           style={[
                             styles.tocPageNum,
-                            isCurrent && styles.tocPageNumActive,
+                            { color: isCurrent ? theme.accent.primary : theme.text.tertiary },
+                            isCurrent && { fontWeight: FontWeight.bold },
                           ]}
                         >
                           p. {targetPage}
@@ -224,15 +308,20 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
             ) : activeTab === 'bookmarks' ? (
               bookmarks.length === 0 ? (
                 <View style={styles.emptyContainer}>
-                  <Ionicons name="bookmark-outline" size={32} color={Colors.gold.primary} />
-                  <Text style={styles.emptyTitle}>No Bookmarks Saved</Text>
-                  <Text style={styles.emptySubtitle}>
+                  <Ionicons name="bookmark-outline" size={32} color={theme.accent.primary} />
+                  <Text style={[styles.emptyTitle, { color: theme.text.primary }]}>
+                    No Bookmarks Saved
+                  </Text>
+                  <Text style={[styles.emptySubtitle, { color: theme.text.secondary }]}>
                     Tap the bookmark icon in the top header while reading to save your favorite passages.
                   </Text>
                 </View>
               ) : (
                 bookmarks.map((bm) => (
-                  <View key={bm.id} style={styles.bookmarkRow}>
+                  <View
+                    key={bm.id}
+                    style={[styles.bookmarkRow, { borderColor: theme.bg.borderSubtle }]}
+                  >
                     <Pressable
                       onPress={() => {
                         onSelectPage(bm.page);
@@ -240,17 +329,20 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                       }}
                       style={styles.bookmarkContent}
                     >
-                      <Ionicons name="bookmark" size={18} color={Colors.gold.primary} />
+                      <Ionicons name="bookmark" size={18} color={theme.accent.primary} />
                       <View style={styles.bookmarkTextColumn}>
-                        <Text style={styles.bookmarkPageTitle}>
+                        <Text style={[styles.bookmarkPageTitle, { color: theme.text.primary }]}>
                           Page {bm.page}
                         </Text>
                         {bm.title && (
-                          <Text style={styles.bookmarkSnippet} numberOfLines={1}>
+                          <Text
+                            style={[styles.bookmarkSnippet, { color: theme.text.secondary }]}
+                            numberOfLines={1}
+                          >
                             {bm.title}
                           </Text>
                         )}
-                        <Text style={styles.bookmarkDate}>
+                        <Text style={[styles.bookmarkDate, { color: theme.text.tertiary }]}>
                           Saved {formatDate(bm.createdAt)}
                         </Text>
                       </View>
@@ -261,16 +353,18 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       style={styles.deleteBookmarkBtn}
                     >
-                      <Ionicons name="trash-outline" size={16} color={Colors.status.error} />
+                      <Ionicons name="trash-outline" size={16} color={theme.status.error} />
                     </Pressable>
                   </View>
                 ))
               )
             ) : annotations.length === 0 ? (
               <View style={styles.emptyContainer}>
-                <Ionicons name="color-palette-outline" size={32} color={Colors.gold.primary} />
-                <Text style={styles.emptyTitle}>No Highlights or Underlines</Text>
-                <Text style={styles.emptySubtitle}>
+                <Ionicons name="color-palette-outline" size={32} color={theme.accent.primary} />
+                <Text style={[styles.emptyTitle, { color: theme.text.primary }]}>
+                  No Highlights or Underlines
+                </Text>
+                <Text style={[styles.emptySubtitle, { color: theme.text.secondary }]}>
                   Select text anywhere in the book to apply highlights and underlines.
                 </Text>
               </View>
@@ -289,7 +383,10 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                     : `Page ${targetPage}`;
 
                 return (
-                  <View key={ann.id} style={styles.annotationRow}>
+                  <View
+                    key={ann.id}
+                    style={[styles.annotationRow, { borderColor: theme.bg.borderSubtle }]}
+                  >
                     <Pressable
                       onPress={() => {
                         onSelectPage(targetPage);
@@ -301,18 +398,117 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                         <View
                           style={[
                             styles.annDot,
-                            { backgroundColor: ann.color || Colors.gold.primary },
+                            { backgroundColor: ann.color || theme.accent.primary },
                           ]}
                         />
-                        <Text style={styles.annBadgeText}>{ann.type.toUpperCase()}</Text>
-                        <Text style={styles.annLocationText}>{locationLabel}</Text>
+                        <Text style={[styles.annBadgeText, { color: theme.accent.primary }]}>
+                          {ann.type.toUpperCase()}
+                        </Text>
+                        <Text style={[styles.annLocationText, { color: theme.text.tertiary }]}>
+                          {locationLabel}
+                        </Text>
                       </View>
-                      <Text style={styles.annQuoteText} numberOfLines={3}>
+                      <Text
+                        style={[styles.annQuoteText, { color: theme.text.secondary }]}
+                        numberOfLines={3}
+                      >
                         {`"${ann.selectedText}"`}
                       </Text>
-                      <Text style={styles.annDateText}>
-                        Saved {formatDate(ann.createdAt)}
-                      </Text>
+
+                      {editingNoteId === ann.id ? (
+                        <View
+                          style={[
+                            styles.noteInputWrap,
+                            {
+                              backgroundColor: theme.bg.input,
+                              borderColor: theme.accent.border,
+                            },
+                          ]}
+                        >
+                          <TextInput
+                            value={draftNote}
+                            onChangeText={setDraftNote}
+                            placeholder="Write your thought or note..."
+                            placeholderTextColor={theme.text.tertiary}
+                            multiline
+                            maxLength={400}
+                            style={[styles.noteTextInput, { color: theme.text.primary }]}
+                          />
+                          <View style={styles.noteBtnRow}>
+                            <Pressable
+                              onPress={() => {
+                                setEditingNoteId(null);
+                                setDraftNote('');
+                              }}
+                              style={styles.noteActionLink}
+                            >
+                              <Text style={[styles.noteActionCancel, { color: theme.text.secondary }]}>
+                                Cancel
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={async () => {
+                                await onUpdateAnnotationNote?.(ann.id, draftNote.trim());
+                                setEditingNoteId(null);
+                                setDraftNote('');
+                              }}
+                              style={[styles.noteSavePill, { backgroundColor: theme.accent.primary }]}
+                            >
+                              <Text style={styles.noteSavePillText}>Save</Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      ) : ann.note ? (
+                        <View
+                          style={[
+                            styles.annSavedNoteBox,
+                            {
+                              backgroundColor: theme.bg.surfaceElevated,
+                              borderLeftColor: ann.color || theme.accent.primary,
+                            },
+                          ]}
+                        >
+                          <Text style={[styles.annSavedNoteText, { color: theme.text.primary }]}>
+                            {ann.note}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      <View style={styles.annFooterMetaRow}>
+                        <Text style={[styles.annDateText, { color: theme.text.tertiary }]}>
+                          Saved {formatDate(ann.createdAt)}
+                        </Text>
+                        {onUpdateAnnotationNote ? (
+                          <Pressable
+                            onPress={() => {
+                              setEditingNoteId(ann.id);
+                              setDraftNote(ann.note || '');
+                            }}
+                            hitSlop={6}
+                            style={styles.annInlineAction}
+                          >
+                            <Ionicons name="create-outline" size={13} color={theme.accent.primary} />
+                            <Text style={[styles.annInlineActionText, { color: theme.accent.primary }]}>
+                              {ann.note ? 'Edit Note' : 'Add Note'}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                        {onShareQuote ? (
+                          <Pressable
+                            onPress={() => {
+                              onClose();
+                              onShareQuote(ann);
+                            }}
+                            hitSlop={6}
+                            style={styles.annInlineAction}
+                          >
+                            <Ionicons name="share-social-outline" size={13} color={theme.text.secondary} />
+                            <Text style={[styles.annInlineActionText, { color: theme.text.secondary }]}>
+                              Story
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
                     </Pressable>
 
                     {onDeleteAnnotation && (
@@ -321,7 +517,7 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         style={styles.deleteBookmarkBtn}
                       >
-                        <Ionicons name="trash-outline" size={16} color={Colors.status.error} />
+                        <Ionicons name="trash-outline" size={16} color={theme.status.error} />
                       </Pressable>
                     )}
                   </View>
@@ -338,15 +534,12 @@ export const ReaderTocModal: React.FC<ReaderTocModalProps> = ({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: Colors.overlay.dark,
     justifyContent: 'flex-end',
   },
   sheet: {
-    backgroundColor: Colors.midnight.surface,
     borderTopLeftRadius: BorderRadius.xxl,
     borderTopRightRadius: BorderRadius.xxl,
     borderWidth: 1,
-    borderColor: Colors.midnight.border,
     padding: Spacing.lg,
     maxHeight: '75%',
   },
@@ -361,21 +554,18 @@ const styles = StyleSheet.create({
     marginRight: Spacing.sm,
   },
   bookTitle: {
-    ...Typography.title3,
     fontSize: FontSize.md,
-    color: Colors.text.primary,
+    fontWeight: FontWeight.semiBold,
   },
   closeBtn: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tabBar: {
     flexDirection: 'row',
-    backgroundColor: Colors.midnight.surfaceElevated,
     borderRadius: BorderRadius.md,
     padding: 3,
     marginBottom: Spacing.md,
@@ -389,19 +579,8 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: BorderRadius.sm,
   },
-  tabButtonActive: {
-    backgroundColor: Colors.gold.glow,
-    borderWidth: 1,
-    borderColor: Colors.gold.border,
-  },
   tabText: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
-    fontWeight: FontWeight.medium,
-  },
-  tabTextActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   scrollList: {
     marginTop: Spacing.xs,
@@ -413,11 +592,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 8,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.borderSubtle,
     borderRadius: BorderRadius.sm,
-  },
-  tocRowCurrent: {
-    backgroundColor: Colors.midnight.surfaceElevated,
   },
   rowPressed: {
     opacity: 0.7,
@@ -428,43 +603,19 @@ const styles = StyleSheet.create({
     gap: 10,
     flex: 1,
   },
-  chapterDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: Colors.text.tertiary,
-  },
-  chapterDotActive: {
-    backgroundColor: Colors.gold.primary,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
   tocTitle: {
     fontSize: FontSize.sm,
-    color: Colors.text.secondary,
     flex: 1,
-  },
-  tocTitleActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.semiBold,
   },
   tocPageNum: {
     fontSize: FontSize.xs,
-    color: Colors.text.tertiary,
     marginLeft: 8,
-  },
-  tocPageNumActive: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.bold,
   },
   tocSummaryBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: 'rgba(229, 186, 88, 0.08)',
     borderWidth: 1,
-    borderColor: 'rgba(229, 186, 88, 0.2)',
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: BorderRadius.sm,
@@ -472,15 +623,9 @@ const styles = StyleSheet.create({
   },
   tocSummaryText: {
     fontSize: FontSize.xs,
-    color: Colors.gold.primary,
     fontWeight: FontWeight.medium,
   },
-  tocTitleFrontMatter: {
-    color: Colors.text.tertiary,
-    fontStyle: 'italic',
-  },
   frontMatterBadge: {
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: BorderRadius.xs,
@@ -488,7 +633,6 @@ const styles = StyleSheet.create({
   },
   frontMatterBadgeText: {
     fontSize: 9,
-    color: Colors.text.tertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
@@ -498,7 +642,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.borderSubtle,
   },
   bookmarkContent: {
     flexDirection: 'row',
@@ -512,16 +655,13 @@ const styles = StyleSheet.create({
   bookmarkPageTitle: {
     fontSize: FontSize.sm,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
   },
   bookmarkSnippet: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     marginTop: 2,
   },
   bookmarkDate: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 2,
   },
   deleteBookmarkBtn: {
@@ -535,12 +675,10 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: FontSize.md,
     fontWeight: FontWeight.bold,
-    color: Colors.text.primary,
     marginTop: Spacing.xs,
   },
   emptySubtitle: {
     fontSize: FontSize.xs,
-    color: Colors.text.secondary,
     textAlign: 'center',
     paddingHorizontal: Spacing.xl,
   },
@@ -550,7 +688,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderColor: Colors.midnight.borderSubtle,
   },
   annotationContent: {
     flex: 1,
@@ -570,24 +707,82 @@ const styles = StyleSheet.create({
   annBadgeText: {
     fontSize: 10,
     fontWeight: FontWeight.bold,
-    color: Colors.gold.primary,
     letterSpacing: 0.5,
   },
   annLocationText: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginLeft: 4,
   },
   annQuoteText: {
     fontSize: FontSize.xs,
     fontStyle: 'italic',
-    color: Colors.text.secondary,
     lineHeight: 18,
     marginVertical: 2,
   },
   annDateText: {
     fontSize: FontSize.xxs,
-    color: Colors.text.tertiary,
     marginTop: 2,
+  },
+  annFooterMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginTop: 4,
+  },
+  annInlineAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+  annInlineActionText: {
+    fontSize: 11,
+    fontWeight: FontWeight.semiBold,
+  },
+  annSavedNoteBox: {
+    borderLeftWidth: 2.5,
+    borderRadius: BorderRadius.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    marginTop: 4,
+  },
+  annSavedNoteText: {
+    fontSize: FontSize.xs,
+    lineHeight: 16,
+  },
+  noteInputWrap: {
+    borderWidth: 1,
+    borderRadius: BorderRadius.sm,
+    padding: 8,
+    marginTop: 6,
+    gap: 6,
+  },
+  noteTextInput: {
+    fontSize: FontSize.xs,
+    minHeight: 42,
+    textAlignVertical: 'top',
+  },
+  noteBtnRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+  },
+  noteActionLink: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+  },
+  noteActionCancel: {
+    fontSize: FontSize.xs,
+  },
+  noteSavePill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.sm,
+  },
+  noteSavePillText: {
+    color: '#0B0E14',
+    fontSize: FontSize.xs,
+    fontWeight: FontWeight.bold,
   },
 });

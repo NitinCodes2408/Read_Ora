@@ -9,9 +9,9 @@ import {
   ActivityIndicator,
   View,
 } from 'react-native';
-import { Colors } from '@/constants/colors';
 import { ButtonSize, Shadows, Spacing } from '@/constants/spacing';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost';
 export type ButtonSizeKey = 'sm' | 'md' | 'lg';
@@ -45,7 +45,34 @@ export const Button: React.FC<ButtonProps> = ({
   accessibilityLabel,
   accessibilityHint,
 }) => {
+  const { theme } = useAppTheme();
   const sizeConfig = ButtonSize[size];
+
+  const variantContainerStyle: ViewStyle =
+    variant === 'primary'
+      ? { backgroundColor: theme.accent.primary }
+      : variant === 'secondary'
+      ? {
+          backgroundColor: theme.bg.surfaceElevated,
+          borderWidth: 1,
+          borderColor: theme.bg.border,
+        }
+      : variant === 'outline'
+      ? {
+          backgroundColor: 'transparent',
+          borderWidth: 1.5,
+          borderColor: theme.accent.primary,
+        }
+      : { backgroundColor: 'transparent' };
+
+  const variantTextStyle: TextStyle =
+    variant === 'primary'
+      ? { color: theme.text.inverse, fontWeight: FontWeight.bold }
+      : variant === 'secondary'
+      ? { color: theme.text.primary }
+      : variant === 'outline'
+      ? { color: theme.accent.primary, fontWeight: FontWeight.semiBold }
+      : { color: theme.text.secondary };
 
   return (
     <Pressable
@@ -62,7 +89,7 @@ export const Button: React.FC<ButtonProps> = ({
           paddingHorizontal: sizeConfig.paddingHorizontal,
           borderRadius: sizeConfig.borderRadius,
         },
-        styles[variant],
+        variantContainerStyle,
         variant === 'primary' && Shadows.goldGlow,
         pressed && styles.pressed,
         disabled && styles.disabled,
@@ -72,7 +99,7 @@ export const Button: React.FC<ButtonProps> = ({
       {loading ? (
         <ActivityIndicator
           size="small"
-          color={variant === 'primary' ? Colors.text.inverse : Colors.gold.primary}
+          color={variant === 'primary' ? theme.text.inverse : theme.accent.primary}
         />
       ) : (
         <View style={styles.contentRow}>
@@ -82,10 +109,10 @@ export const Button: React.FC<ButtonProps> = ({
           <Text
             style={[
               styles.textBase,
-              styles[`${variant}Text` as keyof typeof styles],
+              variantTextStyle,
               size === 'sm' && styles.textSm,
               size === 'lg' && styles.textLg,
-              disabled && styles.disabledText,
+              disabled && { color: theme.text.disabled },
               textStyle,
             ]}
           >
@@ -126,26 +153,6 @@ const styles = StyleSheet.create({
     elevation: 0,
     shadowOpacity: 0,
   },
-
-  // Variants
-  primary: {
-    backgroundColor: Colors.gold.primary,
-  },
-  secondary: {
-    backgroundColor: Colors.midnight.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.midnight.border,
-  },
-  outline: {
-    backgroundColor: 'transparent',
-    borderWidth: 1.5,
-    borderColor: Colors.gold.primary,
-  },
-  ghost: {
-    backgroundColor: 'transparent',
-  },
-
-  // Text styles
   textBase: {
     fontWeight: FontWeight.semiBold,
     fontSize: FontSize.base,
@@ -156,22 +163,5 @@ const styles = StyleSheet.create({
   },
   textLg: {
     fontSize: FontSize.lg,
-  },
-  primaryText: {
-    color: Colors.midnight.darkest,
-    fontWeight: FontWeight.bold,
-  },
-  secondaryText: {
-    color: Colors.text.primary,
-  },
-  outlineText: {
-    color: Colors.gold.primary,
-    fontWeight: FontWeight.semiBold,
-  },
-  ghostText: {
-    color: Colors.text.secondary,
-  },
-  disabledText: {
-    color: Colors.text.disabled,
   },
 });

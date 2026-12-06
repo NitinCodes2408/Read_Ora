@@ -3,11 +3,12 @@ import { Tabs } from 'expo-router';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 export default function TabLayout() {
   const insets = useSafeAreaInsets();
+  const { theme } = useAppTheme();
 
   const tabHeight = 60 + (Platform.OS === 'android' ? Math.max(insets.bottom, 10) : insets.bottom);
 
@@ -15,11 +16,11 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.gold.primary,
-        tabBarInactiveTintColor: Colors.text.tertiary,
+        tabBarActiveTintColor: theme.accent.primary,
+        tabBarInactiveTintColor: theme.text.tertiary,
         tabBarStyle: {
-          backgroundColor: '#0E131C',
-          borderTopColor: Colors.midnight.border,
+          backgroundColor: theme.bg.tabBar,
+          borderTopColor: theme.bg.border,
           borderTopWidth: 1,
           height: tabHeight,
           paddingTop: 8,
@@ -42,7 +43,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'home' : 'home-outline'}
               size={22}
-              color={focused ? Colors.gold.primary : Colors.text.tertiary}
+              color={focused ? theme.accent.primary : theme.text.tertiary}
             />
           ),
         }}
@@ -57,22 +58,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'library' : 'library-outline'}
               size={22}
-              color={focused ? Colors.gold.primary : Colors.text.tertiary}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="discover"
-        options={{
-          title: 'Discover',
-          tabBarLabel: 'Discover',
-          tabBarIcon: ({ focused }) => (
-            <Ionicons
-              name={focused ? 'compass' : 'compass-outline'}
-              size={22}
-              color={focused ? Colors.gold.primary : Colors.text.tertiary}
+              color={focused ? theme.accent.primary : theme.text.tertiary}
             />
           ),
         }}
@@ -87,7 +73,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'stats-chart' : 'stats-chart-outline'}
               size={22}
-              color={focused ? Colors.gold.primary : Colors.text.tertiary}
+              color={focused ? theme.accent.primary : theme.text.tertiary}
             />
           ),
         }}
@@ -102,7 +88,7 @@ export default function TabLayout() {
             <Ionicons
               name={focused ? 'settings' : 'settings-outline'}
               size={22}
-              color={focused ? Colors.gold.primary : Colors.text.tertiary}
+              color={focused ? theme.accent.primary : theme.text.tertiary}
             />
           ),
         }}

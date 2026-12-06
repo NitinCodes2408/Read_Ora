@@ -9,9 +9,9 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/colors';
 import { Spacing } from '@/constants/spacing';
-import { FontSize, FontWeight, Typography } from '@/constants/typography';
+import { FontSize, FontWeight } from '@/constants/typography';
+import { useAppTheme } from '@/context/ThemeContext';
 
 interface HeaderProps {
   title: string;
@@ -31,6 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   style,
 }) => {
   const router = useRouter();
+  const { theme } = useAppTheme();
 
   const handleBack = () => {
     if (onBackPress) {
@@ -43,7 +44,7 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, { backgroundColor: theme.bg.background }, style]}>
       <View style={styles.leftSection}>
         {showBack && (
           <Pressable
@@ -52,18 +53,19 @@ export const Header: React.FC<HeaderProps> = ({
             accessibilityLabel="Go back"
             style={({ pressed }) => [
               styles.backButton,
+              { backgroundColor: theme.bg.surfaceElevated },
               pressed && styles.buttonPressed,
             ]}
           >
-            <Ionicons name="arrow-back" size={22} color={Colors.text.primary} />
+            <Ionicons name="arrow-back" size={22} color={theme.text.primary} />
           </Pressable>
         )}
         <View style={styles.textContainer}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: theme.text.primary }]} numberOfLines={1}>
             {title}
           </Text>
           {subtitle && (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={[styles.subtitle, { color: theme.text.secondary }]} numberOfLines={1}>
               {subtitle}
             </Text>
           )}
@@ -82,7 +84,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.sm,
-    backgroundColor: Colors.midnight.background,
     minHeight: 52,
   },
   leftSection: {
@@ -94,7 +95,6 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: Colors.midnight.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: Spacing.sm,
@@ -106,13 +106,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    ...Typography.title2,
     fontSize: FontSize.xxl,
     fontWeight: FontWeight.bold,
+    lineHeight: 30,
+    letterSpacing: -0.2,
   },
   subtitle: {
-    ...Typography.caption,
-    color: Colors.text.secondary,
+    fontSize: FontSize.sm,
+    fontWeight: FontWeight.regular,
+    lineHeight: 18,
     marginTop: 2,
   },
   rightSection: {
