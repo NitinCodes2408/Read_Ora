@@ -1,28 +1,29 @@
 {
   "expo": {
-    "name": "ReadOra",
+    "name": "eReader",
     "slug": "ReadOra",
     "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "readora",
-    "userInterfaceStyle": "dark",
+    "scheme": "ereader",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon"
     },
     "android": {
-      "package": "com.nitincodes.readora",
+      "package": "com.nitincodes.ereader",
       "versionCode": 3,
-      "permissions": [
-        "INTERNET"
-      ],
+      "permissions": [],
       "adaptiveIcon": {
         "backgroundColor": "#0B0E14",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "output": "single",
@@ -34,13 +35,32 @@
         "expo-splash-screen",
         {
           "backgroundColor": "#0B0E14",
-          "image": "./assets/brand/readora-logo.png",
+          "image": "./assets/brand/ereader-logo.png",
           "imageWidth": 200
         }
       ],
       "expo-sqlite",
       "expo-image",
-      "expo-video"
+      "expo-video",
+      "expo-sharing",
+      "expo-system-ui",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false
+        }
+      ],
+      "./modules/ereader-focus/app.plugin.js",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow eReader to access photos to save your reading story cards.",
+          "savePhotosPermission": "Allow eReader to save your reading status story cards to your gallery.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -55,6 +75,11 @@
       "eas": {
         "projectId": "b5648b7d-4277-4a6c-b14e-6460199da82a"
       }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b5648b7d-4277-4a6c-b14e-6460199da82a",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
